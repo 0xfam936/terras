@@ -1,3 +1,7 @@
+from panda3d.core import loadPrcFileData
+loadPrcFileData('', 'framebuffer-multisample 1')
+loadPrcFileData('', 'multisamples 8')
+
 from ursina import *
 from world import create_world
 from ui import SplitUI
@@ -9,6 +13,11 @@ START_ROT = (10.12, 76.77, 0.00)
 
 camera.position = START_POS
 camera.rotation = START_ROT
+# Removed camera.shader = fxaa_shader
+
+window.fps_counter.enabled = False
+window.exit_button.enabled = False
+
 
 window.fps_counter.enabled = False
 window.exit_button.enabled = False

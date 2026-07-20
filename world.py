@@ -1,14 +1,14 @@
 from ursina import *
 
 
-
-
-# 1. Add this recursive function at the top
 def apply_material_recursively(entity, is_glass=False):
     if is_glass:
         entity.texture = None
         entity.transparent = True
-        entity.color = color.rgba(150, 180, 220, 80)
+        entity.color = color.rgba(150, 180, 220, 100)
+        entity.alpha = 0.4          # Forces the engine to blend the transparency
+        entity.unlit = True         # Prevents lighting from making the glass solid white
+        entity.double_sided = True  # Ensures both sides of the glass render
     else:
         entity.texture = None
         entity.color = color.hex('#2A2D34')
@@ -18,6 +18,8 @@ def apply_material_recursively(entity, is_glass=False):
 
 
 def create_world():
+    Sky()
+
     sun = DirectionalLight(shadows=True)
     sun.look_at(Vec3(1, -1, 1))
     AmbientLight(color=color.rgba(100, 100, 100, 0.1))
