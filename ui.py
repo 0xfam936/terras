@@ -142,24 +142,36 @@ class SplitUI:
 
     def set_roof_material(self, mat_type, name):
         if mat_type == 'glass':
-            mat_color = color.rgba(150, 180, 220, 80)
+            mat_color = color.rgba(150, 180, 220, 100)
             trans = True
+            alpha_val = 0.4
+            is_unlit = True
         elif mat_type == 'plastic':
             mat_color = color.rgba(240, 240, 240, 220) 
             trans = True
+            alpha_val = 0.8
+            is_unlit = False
         elif mat_type == 'iron':
             mat_color = color.hex('#3A3D42') 
             trans = False
+            alpha_val = 1.0
+            is_unlit = False
 
+        # Apply to the parent entity
         self.terrace_top.color = mat_color
         self.terrace_top.transparent = trans
+        self.terrace_top.alpha = alpha_val
+        self.terrace_top.unlit = is_unlit
+        
+        # Apply to all child meshes
         for child in self.terrace_top.children:
             child.color = mat_color
             child.transparent = trans
+            child.alpha = alpha_val
+            child.unlit = is_unlit
             
         # Update the dropdown text to show what is currently selected
-        self.roof_dropdown.text = f'Roof: {name}'
-
+        self.roof_dropdown.text = f'Roof: {name}' 
     # ==========================================
     # DIMENSION & SCALING LOGIC
     # ==========================================

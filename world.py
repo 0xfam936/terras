@@ -16,10 +16,8 @@ def apply_material_recursively(entity, is_glass=False):
     for child in entity.children:
         apply_material_recursively(child, is_glass)
 
-
 def create_world():
     Sky()
-
     sun = DirectionalLight(shadows=True)
     sun.look_at(Vec3(1, -1, 1))
     AmbientLight(color=color.rgba(100, 100, 100, 0.1))
