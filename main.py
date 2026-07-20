@@ -5,6 +5,10 @@ loadPrcFileData('', 'multisamples 8')
 from ursina import *
 from world import create_world
 from ui import SplitUI
+import database
+
+# Initialize DB
+database.setup_database()
 
 app = Ursina()
 
@@ -13,20 +17,13 @@ START_ROT = (10.12, 76.77, 0.00)
 
 camera.position = START_POS
 camera.rotation = START_ROT
-# Removed camera.shader = fxaa_shader
 
 window.fps_counter.enabled = False
 window.exit_button.enabled = False
 
-
-window.fps_counter.enabled = False
-window.exit_button.enabled = False
-
-# Ontvang nu 3 variabelen uit de wereld (inclusief het huis)
-terrace, terrace_top, house = create_world()
-
-# Geef het huis door aan de UI
-ui = SplitUI(terrace, terrace_top, house, START_POS, START_ROT)
+# Fetch all models as a single dictionary and load UI
+entities = create_world()
+ui = SplitUI(entities, START_POS, START_ROT)
 
 def update():
     ui.update_layout()
@@ -51,14 +48,7 @@ def input(key):
         mouse.locked = False
     
     if key == 'left mouse down':
-        if ui.is_maximized or mouse.x < 0:
+        if mouse.x < 0: 
             mouse.locked = True
-
-    if key == 'c':
-        print(f"COPY THIS -> camera.position = ({camera.x:.2f}, {camera.y:.2f}, {camera.z:.2f})")
-        print(f"COPY THIS -> camera.rotation = ({camera.rotation_x:.2f}, {camera.rotation_y:.2f}, {camera.rotation_z:.2f})")
-        
-    if key == 'r':
-        ui.reset_camera()
 
 app.run()

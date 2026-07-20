@@ -1,251 +1,227 @@
 from ursina import *
 from ursina.prefabs.dropdown_menu import DropdownMenu, DropdownMenuButton
-
+import database
 
 class SplitUI:
-    def __init__(self, terrace, terrace_top, house, start_pos, start_rot):
-        self.terrace = terrace
-        self.terrace_top = terrace_top
-        self.house = house  
+    def __init__(self, entities, start_pos, start_rot):
+        self.entities = entities
         self.start_pos = start_pos
         self.start_rot = start_rot
         self.is_maximized = False
         
-        # Save start positions
-        self.terrace_start_x = terrace.x  
-        self.terrace_start_z = terrace.z
+        # Save exact starting positions so scaling logic has a fixed anchor
+        self.terrace_start_x = entities['terrace'].x  
+        self.terrace_start_y = entities['terrace'].y
+        self.terrace_start_z = entities['terrace'].z
+        
         self.house_start_scale = 1.0
-
-        # Background
-        self.right_bg = Entity(parent=camera.ui, model='quad', color=color.hex('#1E1E1E'), origin=(-0.5, 0), position=(0, 0), scale=(5, 2), z=1)
+        self.house_start_z = entities['house'].z
+        self.house_start_y = entities['house'].y
         
-        # ==========================================
-        # SCREEN 1: DIMENSIONS
-        # ==========================================
-        self.ui_panel = Entity(parent=camera.ui, y=0.35)
+        # Load DB Materials
+        self.db_materials = database.get_materials()
 
-        header1 = Text("Terrace Dimensions", origin=(0, 0), scale=1.5)
-        lbl_w = Text("Width (m):", origin=(0.5, 0))
-        self.width_input = InputField(default_value='5.0', scale=(0.15, 0.05))
-        lbl_h = Text("Height (m):", origin=(0.5, 0))
-        self.height_input = InputField(default_value='2.0', scale=(0.15, 0.05))
-        lbl_d = Text("Depth (m):", origin=(0.5, 0))
-        self.depth_input = InputField(default_value='3.0', scale=(0.15, 0.05))
-
-        self.apply_btn = Button(text='Apply Changes', scale=(0.25, 0.08), color=color.azure, highlight_scale=1, pressed_scale=1, on_click=self.apply_scale)
-        self.reset_cam_btn = Button(text='Reset Camera', scale=(0.25, 0.08), color=color.dark_gray, highlight_scale=1, pressed_scale=1, on_click=self.reset_camera)
-        self.maximize_btn = Button(text='Maximize 3D', scale=(0.25, 0.08), color=color.gray, highlight_scale=1, pressed_scale=1, on_click=self.toggle_maximize)
+        # ----------------------------------------------------
+        # FULL SIDEBAR UI (Top to Bottom Docked Right)
+        # ----------------------------------------------------
+        self.window_ent = Entity(parent=camera.ui)
+        self.sidebar_width = 0.55
+        self.sidebar_center = -0.275 # Local X center inside the sidebar
         
-        self.to_mat_btn = Button(text='Edit Materials ->', scale=(0.25, 0.08), color=color.orange, highlight_scale=1, pressed_scale=1, on_click=self.show_materials)
-
-        rows1 = [
-            [header1], [], 
-            [lbl_w, self.width_input],  
-            [lbl_h, self.height_input], 
-            [lbl_d, self.depth_input],  
-            [], [self.apply_btn], [self.reset_cam_btn], [self.maximize_btn], [], [self.to_mat_btn]
-        ]
-
-        current_y = 0
-        for row in rows1:  
-            if len(row) == 0:
-                current_y -= 0.05
-                continue
-                
-            if len(row) == 1:
-                row[0].parent = self.ui_panel
-                row[0].position = (0, current_y)
-            elif len(row) == 2:
-                row[0].parent = self.ui_panel
-                row[0].position = (-0.08, current_y) 
-                row[1].parent = self.ui_panel
-                row[1].position = (0.08, current_y)  
-            current_y -= 0.08 
-
-
-        # ==========================================
-        # SCREEN 2: MATERIALS (DROPDOWN SELECTION)
-        # ==========================================
-        self.mat_panel = Entity(parent=camera.ui, y=0.35, enabled=False) 
-
-        header2 = Text("Terrace Styling", origin=(0, 0), scale=1.5)
+        # Base backgrounds extending from top to bottom
+        self.bg = Entity(parent=self.window_ent, model='quad', color=color.hex('#111111'), scale=(self.sidebar_width, 1.0), origin=(0.5, 0), z=1)
+        self.header_bg = Entity(parent=self.window_ent, model='quad', color=color.hex('#1A1A1A'), scale=(self.sidebar_width, 0.08), origin=(0.5, 0), y=0.46, z=0.8)
+        self.footer_bg = Entity(parent=self.window_ent, model='quad', color=color.hex('#1A1A1A'), scale=(self.sidebar_width, 0.1), origin=(0.5, 0), y=-0.45, z=0.8)
         
-        # 1. Dropdown for Frame Color
-        self.frame_dropdown = DropdownMenu(
-            text='Frame: Dark Grey',
-            buttons=(
-                DropdownMenuButton('Dark Grey', on_click=Func(self.set_frame_color, '#2A2D34', 'Dark Grey')),
-                DropdownMenuButton('White', on_click=Func(self.set_frame_color, '#FFFFFF', 'White')),
-                DropdownMenuButton('Wood', on_click=Func(self.set_frame_color, '#A0522D', 'Wood')) 
-            ),
-            scale=(0.35, 0.08) # <--- INCREASED THICKNESS
+        self.tabs = ['Size', 'Materials', 'Panes', 'Database']
+        self.current_tab_index = 0
+        self.tab_buttons = []
+        self.panels = []
+
+        # Create Top Tabs
+        for i, tab_name in enumerate(self.tabs):
+            btn = Button(
+                parent=self.window_ent, text=tab_name, scale=(0.12, 0.06),
+                position=(-0.48 + (i * 0.13), 0.46), color=color.hex('#222222'),
+                highlight_color=color.hex('#333333'), pressed_color=color.hex('#555555'),
+                on_click=Func(self.switch_tab, i), z=0
+            )
+            self.tab_buttons.append(btn)
+
+        self.dim_panel = Entity(parent=self.window_ent, enabled=True, z=0)
+        self.mat_panel = Entity(parent=self.window_ent, enabled=False, z=0)
+        self.door_panel = Entity(parent=self.window_ent, enabled=False, z=0)
+        self.db_panel = Entity(parent=self.window_ent, enabled=False, z=0)
+        self.panels = [self.dim_panel, self.mat_panel, self.door_panel, self.db_panel]
+
+        self.build_dimensions_tab()
+        self.build_materials_tab()
+        self.build_panes_tab()
+        self.build_database_tab()
+
+        self.next_btn = Button(
+            parent=self.window_ent, text='Next Step ->', scale=(0.4, 0.06), position=(self.sidebar_center, -0.45),
+            color=color.azure, on_click=self.next_tab, z=0
         )
-        self.frame_dropdown.z = -10 
 
-        # 2. Dropdown for Roof Material
-        self.roof_dropdown = DropdownMenu(
-            text='Roof: Glass',
-            buttons=(
-                DropdownMenuButton('Glass (Clear)', on_click=Func(self.set_roof_material, 'glass', 'Glass')),
-                DropdownMenuButton('Plastic (Opaque)', on_click=Func(self.set_roof_material, 'plastic', 'Plastic')),
-                DropdownMenuButton('Iron (Solid)', on_click=Func(self.set_roof_material, 'iron', 'Iron'))
-            ),
-            scale=(0.35, 0.08) # <--- INCREASED THICKNESS
-        )
-        self.roof_dropdown.z = -5
+        self.highlight_active_tab()
 
-
-        self.to_dim_btn = Button(text='<- Back to Dimensions', scale=(0.25, 0.08), color=color.orange, highlight_scale=1, pressed_scale=1, on_click=self.show_dimensions)
-
-        rows2 = [
-            [header2], [],
-            [self.frame_dropdown], [], [], # Added extra spacers so the dropdown has room to fall down
-            [self.roof_dropdown], [], [],
-            [self.to_dim_btn]
-        ]
-
-        current_y = 0
-        for row in rows2:
-            if len(row) == 0:
-                current_y -= 0.05
-                continue
-                
-            row[0].parent = self.mat_panel
-            row[0].position = (0, current_y)
-            current_y -= 0.08
-
-        # Floating Restore Button
-        self.restore_btn = Button(parent=camera.ui, text='Restore Split', scale=(0.2, 0.05), color=color.gray, enabled=False, highlight_scale=1, pressed_scale=1, on_click=self.toggle_maximize)
-
-    # ==========================================
-    # MENU SWITCHING
-    # ==========================================
-    def show_materials(self):
-        self.ui_panel.enabled = False
-        self.mat_panel.enabled = True
-
-    def show_dimensions(self):
-        self.mat_panel.enabled = False
-        self.ui_panel.enabled = True
-
-    # ==========================================
-    # MATERIAL LOGIC
-    # ==========================================
-    def set_frame_color(self, hex_code, name):
-        new_color = color.hex(hex_code)
-        self.terrace.color = new_color
-        for child in self.terrace.children:
-            child.color = new_color
-            
-        # Update the dropdown text to show what is currently selected
-        self.frame_dropdown.text = f'Frame: {name}'
-
-    def set_roof_material(self, mat_type, name):
-        if mat_type == 'glass':
-            mat_color = color.rgba(150, 180, 220, 100)
-            trans = True
-            alpha_val = 0.4
-            is_unlit = True
-        elif mat_type == 'plastic':
-            mat_color = color.rgba(240, 240, 240, 220) 
-            trans = True
-            alpha_val = 0.8
-            is_unlit = False
-        elif mat_type == 'iron':
-            mat_color = color.hex('#3A3D42') 
-            trans = False
-            alpha_val = 1.0
-            is_unlit = False
-
-        # Apply to the parent entity
-        self.terrace_top.color = mat_color
-        self.terrace_top.transparent = trans
-        self.terrace_top.alpha = alpha_val
-        self.terrace_top.unlit = is_unlit
+    def build_dimensions_tab(self):
+        Text("Width (m):", parent=self.dim_panel, origin=(0.5, 0), position=(-0.35, 0.2))
+        self.width_input = InputField(parent=self.dim_panel, default_value='5.0', position=(-0.15, 0.2), scale=(0.15, 0.05))
         
-        # Apply to all child meshes
-        for child in self.terrace_top.children:
-            child.color = mat_color
-            child.transparent = trans
-            child.alpha = alpha_val
-            child.unlit = is_unlit
-            
-        # Update the dropdown text to show what is currently selected
-        self.roof_dropdown.text = f'Roof: {name}' 
-    # ==========================================
-    # DIMENSION & SCALING LOGIC
-    # ==========================================
+        Text("Height (m):", parent=self.dim_panel, origin=(0.5, 0), position=(-0.35, 0.1))
+        self.height_input = InputField(parent=self.dim_panel, default_value='2.0', position=(-0.15, 0.1), scale=(0.15, 0.05))
+        
+        Text("Depth (m):", parent=self.dim_panel, origin=(0.5, 0), position=(-0.35, 0.0))
+        self.depth_input = InputField(parent=self.dim_panel, default_value='3.0', position=(-0.15, 0.0), scale=(0.15, 0.05))
+        
+        Button(parent=self.dim_panel, text='Apply Exact Scaling', scale=(0.4, 0.06), position=(self.sidebar_center, -0.15), color=color.dark_gray, on_click=self.apply_scale)
+
+    def build_materials_tab(self):
+        Text("Terrace Frame Material:", parent=self.mat_panel, position=(self.sidebar_center, 0.25), origin=(0, 0))
+        self.mat_dropdown = DropdownMenu(text='Select Frame...', parent=self.mat_panel, position=(self.sidebar_center, 0.18), scale=(0.35, 0.05), buttons=[
+            DropdownMenuButton(mat[0], on_click=Func(self.apply_frame_color, mat[1])) for mat in self.db_materials
+        ])
+        
+        Text("Roof & Pane Glass Material:", parent=self.mat_panel, position=(self.sidebar_center, 0.05), origin=(0, 0))
+        self.roof_dropdown = DropdownMenu(text='Select Glass...', parent=self.mat_panel, position=(self.sidebar_center, -0.02), scale=(0.35, 0.05), buttons=[
+            DropdownMenuButton(mat[0], on_click=Func(self.apply_pane_material, mat[0], mat[1])) for mat in self.db_materials
+        ])
+
+    def build_panes_tab(self):
+        Text("Enclosure Panes:", parent=self.door_panel, position=(self.sidebar_center, 0.3), origin=(0, 0))
+        self.left_pane_btn = Button(parent=self.door_panel, text='Side Left: OFF', scale=(0.35, 0.05), position=(self.sidebar_center, 0.22), color=color.dark_gray, on_click=Func(self.toggle_entity, 'left_pane', 'Side Left'))
+        self.right_pane_btn = Button(parent=self.door_panel, text='Side Right: OFF', scale=(0.35, 0.05), position=(self.sidebar_center, 0.15), color=color.dark_gray, on_click=Func(self.toggle_entity, 'right_pane', 'Side Right'))
+        self.front_panel_left_btn = Button(parent=self.door_panel, text='Front Left: OFF', scale=(0.35, 0.05), position=(self.sidebar_center, 0.08), color=color.dark_gray, on_click=Func(self.toggle_entity, 'front_panel_left', 'Front Left'))
+        self.front_panel_right_btn = Button(parent=self.door_panel, text='Front Right: OFF', scale=(0.35, 0.05), position=(self.sidebar_center, 0.01), color=color.dark_gray, on_click=Func(self.toggle_entity, 'front_panel_right', 'Front Right'))
+
+        Text("Doors Configuration:", parent=self.door_panel, position=(self.sidebar_center, -0.1), origin=(0, 0))
+        self.door_btn = Button(parent=self.door_panel, text='Add Door: OFF', scale=(0.35, 0.05), position=(self.sidebar_center, -0.18), color=color.dark_gray, on_click=Func(self.toggle_entity, 'door', 'Add Door'))
+        self.placement_dropdown = DropdownMenu(text='Door: Left Front', parent=self.door_panel, position=(self.sidebar_center, -0.25), scale=(0.35, 0.05), buttons=(
+            DropdownMenuButton('Left Front', on_click=Func(self.move_door, -8.92, 9.5)),
+            DropdownMenuButton('Right Front', on_click=Func(self.move_door, -8.92, 5.5)),
+            DropdownMenuButton('Split Left', on_click=Func(self.move_door, -11.0, 7.70)),
+            DropdownMenuButton('Split Right', on_click=Func(self.move_door, -6.5, 7.70))
+        ))
+
+    def build_database_tab(self):
+        Text("Add New Material", parent=self.db_panel, scale=1.2, position=(self.sidebar_center, 0.3), origin=(0, 0))
+        
+        Text("Name:", parent=self.db_panel, origin=(0.5, 0), position=(-0.35, 0.15))
+        self.new_mat_name = InputField(parent=self.db_panel, position=(-0.15, 0.15), scale=(0.2, 0.05))
+        
+        Text("Hex Color:", parent=self.db_panel, origin=(0.5, 0), position=(-0.35, 0.05))
+        self.new_mat_color = InputField(parent=self.db_panel, position=(-0.15, 0.05), scale=(0.2, 0.05))
+        
+        Text("Price (m³):", parent=self.db_panel, origin=(0.5, 0), position=(-0.35, -0.05))
+        self.new_mat_price = InputField(parent=self.db_panel, position=(-0.15, -0.05), scale=(0.2, 0.05))
+        
+        Button(parent=self.db_panel, text='Save to DB', scale=(0.3, 0.06), position=(self.sidebar_center, -0.20), color=color.green, on_click=self.save_material)
+
+    # --- Navigation Logic ---
+    def switch_tab(self, index):
+        self.panels[self.current_tab_index].enabled = False
+        self.current_tab_index = index
+        self.panels[self.current_tab_index].enabled = True
+        self.highlight_active_tab()
+
+    def next_tab(self):
+        next_idx = (self.current_tab_index + 1) % len(self.tabs)
+        self.switch_tab(next_idx)
+
+    def highlight_active_tab(self):
+        for i, btn in enumerate(self.tab_buttons):
+            btn.color = color.hex('#444444') if i == self.current_tab_index else color.hex('#222222')
+
+    # --- Math & Scaling System ---
     def apply_scale(self):
         try:
-            meters_w = float(self.width_input.text)
-            meters_h = float(self.height_input.text)
-            meters_d = float(self.depth_input.text)
-
-            steps_w = round((meters_w - 5.0) / 0.1)
-            steps_h = round((meters_h - 2.0) / 0.1)
-            steps_d = round((meters_d - 3.0) / 0.1)
-
-            scale_step = 0.024 
+            meters_w, meters_h, meters_d = float(self.width_input.text), float(self.height_input.text), float(self.depth_input.text)
             
-            scale_w = 1.2 + (steps_w * scale_step)
-            scale_h = 1.2 + (steps_h * scale_step)
-            scale_d = 1.2 + (steps_d * scale_step)
-
-            scale_w = max(0.1, scale_w)
-            scale_h = max(0.1, scale_h)
-            scale_d = max(0.1, scale_d)
-
-            self.terrace.scale = (scale_w, scale_h, scale_d)
-            self.terrace_top.scale = (scale_w, scale_h, scale_d)
-
-            y_shift_multiplier = 1.5 
-            y_offset = (scale_h - 1.2) * y_shift_multiplier
+            # Base terrace sizes are 5.0w x 2.0h x 3.0d at a baseline 1.2 scale factor
+            scale_step = 0.024
+            scale_w = max(0.1, 1.2 + (round((meters_w - 5.0) / 0.1) * scale_step))
+            scale_h = max(0.1, 1.2 + (round((meters_h - 2.0) / 0.1) * scale_step))
+            scale_d = max(0.1, 1.2 + (round((meters_d - 3.0) / 0.1) * scale_step))
             
-            z_shift_multiplier = 4.5 
-            z_offset = (scale_w - 1.2) * z_shift_multiplier
-
-            x_shift_multiplier = 4.5 
-            x_offset = (scale_d - 1.2) * x_shift_multiplier
+            pane_keys = ['terrace', 'terrace_top', 'left_pane', 'right_pane', 'front_panel_left', 'front_panel_right']
             
-            self.terrace.y = 0.00 + y_offset
-            self.terrace_top.y = 0.00 + y_offset
+            # 1. Apply Size Expansion
+            for key in pane_keys:
+                self.entities[key].scale = (scale_w, scale_h, scale_d)
+
+            # 2. Positional Directional Enforcement
+            # Height grows UPWARD (+Y)
+            y_offset = (scale_h - 1.2) * 1.5
             
-            self.terrace.z = self.terrace_start_z + z_offset
-            self.terrace_top.z = self.terrace_start_z + z_offset
+            # Width grows LEFT (+Z based on model rotation orientation)
+            z_offset = (scale_w - 1.2) * 4.5
+            
+            # Depth grows OUTWARDS away from the house wall (-X)
+            x_offset = (scale_d - 1.2) * 4.5
+            
+            for key in pane_keys:
+                self.entities[key].y = self.terrace_start_y + y_offset
+                self.entities[key].z = self.terrace_start_z + z_offset
+                self.entities[key].x = self.terrace_start_x - x_offset
 
-            self.terrace.x = self.terrace_start_x - x_offset
-            self.terrace_top.x = self.terrace_start_x - x_offset
-
+            # 3. Dynamic House Scaling Checks (Height only)
             house_scale_y = self.house_start_scale
-            if meters_h > 2.8:
-                house_scale_y += (meters_h - 2.8) * 0.25
-            self.house.scale = (self.house_start_scale, house_scale_y, self.house_start_scale)
+            
+            # Check: Did terrace height get close to the roof? (Threshold raised to 3.2m)
+            if meters_h > 3.2:
+                house_scale_y += (meters_h - 3.2) * 0.2 
+
+            # Keep the house completely grounded by locking it to its start positions
+            self.entities['house'].y = self.house_start_y
+            self.entities['house'].z = self.house_start_z
+            self.entities['house'].scale = (self.house_start_scale, house_scale_y, self.house_start_scale)
 
         except ValueError:
-            pass 
+            pass
 
-    def reset_camera(self):
-        camera.position = self.start_pos
-        camera.rotation = self.start_rot
+    def apply_frame_color(self, hex_code):
+        c = color.hex(hex_code)
+        self.entities['terrace'].color = c
+        for child in self.entities['terrace'].children:
+            child.color = c
 
-    def toggle_maximize(self):
-        self.is_maximized = not self.is_maximized
-        self.right_bg.enabled = not self.is_maximized
-        self.ui_panel.enabled = False
-        self.mat_panel.enabled = False
-        self.restore_btn.enabled = self.is_maximized
+    def apply_pane_material(self, mat_name, hex_code):
+        base_color = color.hex(hex_code)
+        is_transparent = 'Glass' in mat_name or 'Plastic' in mat_name
+        alpha_val = 0.4 if 'Glass' in mat_name else (0.8 if 'Plastic' in mat_name else 1.0)
+        final_color = color.rgba(base_color.r * 255, base_color.g * 255, base_color.b * 255, int(alpha_val * 255))
+
+        pane_keys = ['terrace_top', 'left_pane', 'right_pane', 'front_panel_left', 'front_panel_right']
+        for key in pane_keys:
+            entity = self.entities[key]
+            entity.color = final_color
+            entity.transparent = is_transparent
+            for child in entity.children:
+                child.color = final_color
+                child.transparent = is_transparent
+
+    def toggle_entity(self, entity_key, btn_prefix):
+        entity = self.entities[entity_key]
+        entity.enabled = not entity.enabled
         
-        if not self.is_maximized:
-            self.ui_panel.enabled = True
+        target_btn = getattr(self, f"{entity_key}_btn", None)
+        if target_btn:
+            target_btn.text = f'{btn_prefix}: {"ON" if entity.enabled else "OFF"}'
+            target_btn.color = color.green if entity.enabled else color.dark_gray
+
+    def move_door(self, x, z):
+        self.entities['door'].position = (x, 1.2, z)
+        self.entities['door'].rotation_y = 90 if x == -8.92 else 0
+
+    def save_material(self):
+        database.add_material(self.new_mat_name.text, self.new_mat_color.text, self.new_mat_price.text)
+        self.db_materials = database.get_materials()
+        self.new_mat_name.text = ''
+        self.new_mat_color.text = ''
+        self.new_mat_price.text = ''
 
     def update_layout(self):
-        center_x = window.top_right.x / 2
-        ui_scale = min(1.0, window.top_right.x * 1.1) 
-        
-        self.ui_panel.x = center_x
-        self.ui_panel.scale = ui_scale
-        
-        self.mat_panel.x = center_x
-        self.mat_panel.scale = ui_scale
-        
-        self.restore_btn.position = window.top_right + Vec2(-0.15, -0.05)
+        # Anchor the master window perfectly to the top right screen edge
+        self.window_ent.x = window.top_right.x
