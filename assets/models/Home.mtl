@@ -49,6 +49,7 @@ Pc 0.000000
 Pcr 0.030000
 aniso 0.000000
 anisor 0.000000
+map_Kd textures/PavingStones46_col.jpg
 map_Pr textures/PavingStones46_rgh.jpg
 map_Bump -bm 1.000000 textures/PavingStones46_nrm.jpg
 
@@ -262,6 +263,7 @@ Pcr 0.030000
 aniso 0.000000
 anisor 0.000000
 map_Pr textures/TexturesCom_Stucco1_1024_roughness.tif
+map_Bump -bm 1.000000 textures/TexturesCom_Stucco1_1024_normal.tif
 
 newmtl stucco_yellow_outdoor
 Kd 0.743778 0.576839 0.256867
@@ -277,6 +279,7 @@ Pcr 0.030000
 aniso 0.000000
 anisor 0.000000
 map_Pr textures/TexturesCom_Stucco1_1024_roughness.tif
+map_Bump -bm 1.000000 textures/TexturesCom_Stucco1_1024_normal.tif
 
 newmtl tasky
 Kd 0.361254 0.082023 0.027809
@@ -292,6 +295,9 @@ Pc 0.000000
 Pcr 0.030000
 aniso 0.000000
 anisor 0.000000
+map_Kd textures/Tiles27_col.jpg
+map_Pr textures/Tiles27_rgh.jpg
+map_Bump -bm 1.000000 textures/Tiles27_nrm.jpg
 
 newmtl white_plastic
 Kd 0.733597 0.733597 0.733597
@@ -336,5 +342,6 @@ Pc 0.000000
 Pcr 0.030000
 aniso 0.000000
 anisor 0.000000
+map_Kd textures/WoodFloor07_col.jpg
 map_Pr textures/WoodFloor07_rgh.jpg
 map_Bump -bm 1.000000 textures/WoodFloor07_nrm.jpg

@@ -1,6 +1,6 @@
-from panda3d.core import loadPrcFileData
+from panda3d.core import loadPrcFileData, AntialiasAttrib
 loadPrcFileData('', 'framebuffer-multisample 1')
-loadPrcFileData('', 'multisamples 8')
+loadPrcFileData('', 'multisamples 8')  # Or 4 if 8 causes performance issues
 
 from ursina import *
 from world import create_world
@@ -11,6 +11,11 @@ import database
 database.setup_database()
 
 app = Ursina()
+
+# --- THE MISSING PIECE ---
+# Force the renderer to actually use the multisampling on your models
+render.setAntialias(AntialiasAttrib.MMultisample)
+# -------------------------
 
 START_POS = (-60.12, 15.09, -25.55)
 START_ROT = (10.12, 76.77, 0.00)

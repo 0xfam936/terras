@@ -98,8 +98,6 @@ class SplitUI:
         self.front_panel_right_btn = Button(parent=self.door_panel, text='Front Right: OFF', scale=(0.35, 0.05), position=(self.sidebar_center, 0.01), color=color.dark_gray, on_click=Func(self.toggle_entity, 'front_panel_right', 'Front Right'))
 
         Text("Doors Configuration:", parent=self.door_panel, position=(self.sidebar_center, -0.1), origin=(0, 0))
-        # Dropdown that styles the existing front panes instead of spawning a new box
-        # Dropdown that styles the existing panes instead of spawning a new box
         self.placement_dropdown = DropdownMenu(text='Door: None', parent=self.door_panel, position=(self.sidebar_center, -0.18), scale=(0.35, 0.05), buttons=(
             DropdownMenuButton('None', on_click=Func(self.set_door, 'None')),
             DropdownMenuButton('Left Front', on_click=Func(self.set_door, 'Left Front')),
@@ -107,6 +105,11 @@ class SplitUI:
             DropdownMenuButton('Left Side', on_click=Func(self.set_door, 'Left Side')),
             DropdownMenuButton('Right Side', on_click=Func(self.set_door, 'Right Side'))
         ))
+
+        Text("Poles Configuration:", parent=self.door_panel, position=(self.sidebar_center, -0.26), origin=(0, 0))
+        self.backpoles_btn = Button(parent=self.door_panel, text='Backpoles: OFF', scale=(0.35, 0.05), position=(self.sidebar_center, -0.33), color=color.dark_gray, on_click=Func(self.toggle_entity, 'backpoles', 'Backpoles'))
+        self.frontpole_btn = Button(parent=self.door_panel, text='Frontpole: OFF', scale=(0.35, 0.05), position=(self.sidebar_center, -0.40), color=color.dark_gray, on_click=Func(self.toggle_entity, 'frontpole', 'Frontpole'))
+
     def build_database_tab(self):
         Text("Add New Material", parent=self.db_panel, scale=1.2, position=(self.sidebar_center, 0.3), origin=(0, 0))
         
@@ -146,7 +149,7 @@ class SplitUI:
             scale_h = max(0.1, 1.2 + (round((meters_h - 2.0) / 0.1) * scale_step))
             scale_d = max(0.1, 1.2 + (round((meters_d - 3.0) / 0.1) * scale_step))
             
-            pane_keys = ['terrace', 'terrace_top', 'left_pane', 'right_pane', 'front_panel_left', 'front_panel_right']
+            pane_keys = ['terrace', 'terrace_top', 'top_side_pane', 'left_pane', 'right_pane', 'front_panel_left', 'front_panel_right', 'backpoles', 'frontpole']
             
             for key in pane_keys:
                 self.entities[key].scale = (scale_w, scale_h, scale_d)
@@ -166,16 +169,19 @@ class SplitUI:
 
             self.entities['house'].y = self.house_start_y
             self.entities['house'].z = self.house_start_z
-            self.entities['house'].scale = (self.house_start_scale, house_scale_y, self.house_start_scale)
+            # FIX: Applies the uniform scale so the house won't stretch or warp the textures 
+            self.entities['house'].scale = (house_scale_y, house_scale_y, house_scale_y)
         except ValueError:
             pass
 
     # --- Materials & Visuals ---
     def apply_frame_color(self, hex_code):
         c = color.hex(hex_code)
-        self.entities['terrace'].color = c
-        for child in self.entities['terrace'].children:
-            child.color = c
+        frame_parts = ['terrace', 'backpoles', 'frontpole']
+        for part in frame_parts:
+            self.entities[part].color = c
+            for child in self.entities[part].children:
+                child.color = c
 
     def apply_pane_material(self, mat_name, hex_code):
         self.current_pane_mat_name = mat_name
@@ -197,7 +203,7 @@ class SplitUI:
         # 1. Create the black line indicator if it doesn't exist yet
         if not hasattr(self, 'door_line'):
             self.door_line = Entity(model='cube', color=color.black, scale=(0.02, 1, 0.02), enabled=False)
-            self.door_line.is_door_indicator = True # Tag it so it doesn't get colored over
+            self.door_line.is_door_indicator = True 
 
         self.door_line.enabled = False
         
@@ -209,7 +215,7 @@ class SplitUI:
             'Right Side': 'right_pane'
         }
 
-        pane_keys = ['terrace_top', 'left_pane', 'right_pane', 'front_panel_left', 'front_panel_right']
+        pane_keys = ['terrace_top', 'top_side_pane', 'left_pane', 'right_pane', 'front_panel_left', 'front_panel_right']
         
         for key in pane_keys:
             entity = self.entities[key]
@@ -219,7 +225,6 @@ class SplitUI:
             entity.transparent = is_transparent
             
             for child in entity.children:
-                # Prevent the black line from turning into glass
                 if getattr(child, 'is_door_indicator', False): 
                     continue 
                 child.color = normal_color
@@ -228,9 +233,8 @@ class SplitUI:
             # 3. If this pane is selected as the door, attach and enable the black line
             if self.door_state in door_mapping and door_mapping[self.door_state] == key:
                 self.door_line.parent = entity
-                self.door_line.position = (0, 0, 0) # Center it on the pane
+                self.door_line.position = (0, 0, 0) 
                 self.door_line.enabled = True
-
 
     def toggle_entity(self, entity_key, btn_prefix):
         entity = self.entities[entity_key]

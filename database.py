@@ -57,3 +57,12 @@ def get_materials():
     mats = c.fetchall()
     conn.close()
     return mats
+
+# Add this to the bottom of database.py
+def add_offerte(client_name, terrace_height, weight):
+    conn = sqlite3.connect(DB_NAME)
+    c = conn.cursor()
+    c.execute('INSERT INTO offerte (client_name, terrace_height, weight) VALUES (?, ?, ?)', 
+              (client_name, float(terrace_height), float(weight)))
+    conn.commit()
+    conn.close()
