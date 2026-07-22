@@ -47,10 +47,6 @@ def create_world():
     front_panel_right = Entity(model='assets/models/front_panel_right.glb', position=terrace_pos, scale=(1.2, 1.2, 1.2), rotation_y=90, enabled=False)
     apply_material_recursively(front_panel_right, is_glass=True)
 
-    # Door Placeholder
-    door = Entity(model='cube', position=(-8.92, 1.2, 9.5), scale=(1.5, 2.2, 0.1), color=color.rgba(200, 200, 200, 150), transparent=True, enabled=False)
-    door_frame = Entity(parent=door, model='wireframe_cube', color=color.hex('#2A2D34'), scale=(1.05, 1.05, 1.5))
-
     entities = {
         'house': house,
         'terrace': terrace,
@@ -58,8 +54,7 @@ def create_world():
         'left_pane': left_pane,
         'right_pane': right_pane,
         'front_panel_left': front_panel_left,
-        'front_panel_right': front_panel_right,
-        'door': door
+        'front_panel_right': front_panel_right
     }
         
     return entities
