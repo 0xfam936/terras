@@ -1,6 +1,7 @@
 from ursina import *
 from ursina.prefabs.dropdown_menu import DropdownMenu, DropdownMenuButton
 import database
+from exporter import generate_pdf_offerte, generate_word_offerte # Added import for exporting
 
 class SplitUI:
     def __init__(self, entities, start_pos, start_rot):
@@ -35,30 +36,45 @@ class SplitUI:
         self.header_bg = Entity(parent=self.window_ent, model='quad', color=color.hex('#1A1A1A'), scale=(self.sidebar_width, 0.08), origin=(0.5, 0), y=0.46, z=0.8)
         self.footer_bg = Entity(parent=self.window_ent, model='quad', color=color.hex('#1A1A1A'), scale=(self.sidebar_width, 0.1), origin=(0.5, 0), y=-0.45, z=0.8)
         
-        self.tabs = ['Size', 'Materials', 'Panes', 'Database']
+        # Added 'Export' tab
+        self.tabs = ['Size', 'Materials', 'Panes', 'Database', 'Offerte', 'Export']
         self.current_tab_index = 0
         self.tab_buttons = []
-        self.panels = []
-
-        for i, tab_name in enumerate(self.tabs):
-            btn = Button(
-                parent=self.window_ent, text=tab_name, scale=(0.12, 0.06),
-                position=(-0.48 + (i * 0.13), 0.46), color=color.hex('#222222'),
-                highlight_color=color.hex('#333333'), pressed_color=color.hex('#555555'),
-                on_click=Func(self.switch_tab, i), z=0
-            )
-            self.tab_buttons.append(btn)
-
+        
+        # Initialize panels FIRST before building them
         self.dim_panel = Entity(parent=self.window_ent, enabled=True, z=0)
         self.mat_panel = Entity(parent=self.window_ent, enabled=False, z=0)
         self.door_panel = Entity(parent=self.window_ent, enabled=False, z=0)
         self.db_panel = Entity(parent=self.window_ent, enabled=False, z=0)
-        self.panels = [self.dim_panel, self.mat_panel, self.door_panel, self.db_panel]
+        self.offerte_panel = Entity(parent=self.window_ent, enabled=False, z=0)
+        self.export_panel = Entity(parent=self.window_ent, enabled=False, z=0) # Added export panel
+        
+        # Added export_panel to the active panel list
+        self.panels = [self.dim_panel, self.mat_panel, self.door_panel, self.db_panel, self.offerte_panel, self.export_panel]
 
+        # Calculate exact spacing for 6 tabs
+        for i, tab_name in enumerate(self.tabs):
+            btn = Button(
+                parent=self.window_ent, 
+                text=tab_name, 
+                scale=(0.09, 0.06), # Adjusted scale to fit 6 tabs
+                position=(-0.52 + (i * 0.095), 0.46), # Adjusted positioning to fit 6 tabs
+                color=color.hex('#222222'),
+                highlight_color=color.hex('#333333'), 
+                pressed_color=color.hex('#555555'),
+                on_click=Func(self.switch_tab, i), 
+                z=0,
+                text_scale=0.70 # Adjusted text scale to fit 6 tabs
+            )
+            self.tab_buttons.append(btn)
+
+        # Build all panel contents
         self.build_dimensions_tab()
         self.build_materials_tab()
         self.build_panes_tab()
         self.build_database_tab()
+        self.build_offerte_tab()
+        self.build_export_tab() # Call to build the new export tab
 
         self.next_btn = Button(
             parent=self.window_ent, text='Next Step ->', scale=(0.4, 0.06), position=(self.sidebar_center, -0.45),
@@ -119,10 +135,56 @@ class SplitUI:
         Text("Hex Color:", parent=self.db_panel, origin=(0.5, 0), position=(-0.35, 0.05))
         self.new_mat_color = InputField(parent=self.db_panel, position=(-0.15, 0.05), scale=(0.2, 0.05))
         
-        Text("Price (m³):", parent=self.db_panel, origin=(0.5, 0), position=(-0.35, -0.05))
+        Text("Price (EUR/m³):", parent=self.db_panel, origin=(0.5, 0), position=(-0.35, -0.05)) 
         self.new_mat_price = InputField(parent=self.db_panel, position=(-0.15, -0.05), scale=(0.2, 0.05))
         
         Button(parent=self.db_panel, text='Save to DB', scale=(0.3, 0.06), position=(self.sidebar_center, -0.20), color=color.green, on_click=self.save_material)
+
+    def build_offerte_tab(self):
+        Text("Create Offerte", parent=self.offerte_panel, scale=1.2, position=(self.sidebar_center, 0.3), origin=(0, 0))
+        
+        Text("Client Name:", parent=self.offerte_panel, origin=(0.5, 0), position=(-0.35, 0.15))
+        self.offerte_client = InputField(parent=self.offerte_panel, position=(-0.15, 0.15), scale=(0.2, 0.05))
+        
+        Text("Terrace Height:", parent=self.offerte_panel, origin=(0.5, 0), position=(-0.35, 0.05))
+        self.offerte_height = InputField(parent=self.offerte_panel, position=(-0.15, 0.05), scale=(0.2, 0.05))
+        
+        Text("Weight:", parent=self.offerte_panel, origin=(0.5, 0), position=(-0.35, -0.05))
+        self.offerte_weight = InputField(parent=self.offerte_panel, position=(-0.15, -0.05), scale=(0.2, 0.05))
+        
+        Button(parent=self.offerte_panel, text='Save Offerte', scale=(0.3, 0.06), position=(self.sidebar_center, -0.20), color=color.green, on_click=self.save_offerte)
+
+    # --- New Export Tab Setup ---
+    def build_export_tab(self):
+        Text("Export Offerte", parent=self.export_panel, scale=1.2, position=(self.sidebar_center, 0.3), origin=(0, 0))
+        
+        self.export_status = Text("", parent=self.export_panel, position=(self.sidebar_center, 0.15), origin=(0, 0), color=color.yellow)
+        
+        Button(
+            parent=self.export_panel, 
+            text='Generate PDF & Word', 
+            scale=(0.4, 0.08), 
+            position=(self.sidebar_center, 0.0), 
+            color=color.azure, 
+            on_click=self.export_documents
+        )
+
+    def export_documents(self):
+        # Fetch the latest saved offerte from the database
+        latest = database.get_latest_offerte()
+        
+        if latest:
+            client_name, height, weight = latest
+            
+            # Generate the files
+            pdf_file = generate_pdf_offerte(client_name, height, weight)
+            word_file = generate_word_offerte(client_name, height, weight)
+            
+            self.export_status.text = f"Success!\nSaved:\n{pdf_file}\n{word_file}"
+            self.export_status.color = color.green
+        else:
+            self.export_status.text = "Error: No Offerte found\nin database."
+            self.export_status.color = color.red
 
     # --- Navigation Logic ---
     def switch_tab(self, index):
@@ -169,19 +231,21 @@ class SplitUI:
 
             self.entities['house'].y = self.house_start_y
             self.entities['house'].z = self.house_start_z
-            # FIX: Applies the uniform scale so the house won't stretch or warp the textures 
             self.entities['house'].scale = (house_scale_y, house_scale_y, house_scale_y)
         except ValueError:
             pass
 
     # --- Materials & Visuals ---
+    def _apply_frame_color_recursively(self, entity, hex_code):
+        # Gebruikt de hex code direct
+        entity.color = color.hex(hex_code)
+        for child in entity.children:
+            self._apply_frame_color_recursively(child, hex_code)
+
     def apply_frame_color(self, hex_code):
-        c = color.hex(hex_code)
         frame_parts = ['terrace', 'backpoles', 'frontpole']
         for part in frame_parts:
-            self.entities[part].color = c
-            for child in self.entities[part].children:
-                child.color = c
+            self._apply_frame_color_recursively(self.entities[part], hex_code)
 
     def apply_pane_material(self, mat_name, hex_code):
         self.current_pane_mat_name = mat_name
@@ -193,21 +257,31 @@ class SplitUI:
         self.placement_dropdown.text = f'Door: {door_pos}'
         self.refresh_pane_materials()
 
+    def _apply_glass_color_recursively(self, entity, hex_code, is_transparent, alpha_val):
+        # Gebruikt de hex code direct, en regelt transparantie via de aparte alpha property
+        entity.color = color.hex(hex_code)
+        entity.transparent = is_transparent
+        entity.alpha = alpha_val
+        
+        entity.unlit = True
+        entity.double_sided = True
+        
+        for child in entity.children:
+            if getattr(child, 'is_door_indicator', False):
+                continue
+            self._apply_glass_color_recursively(child, hex_code, is_transparent, alpha_val)
+
     def refresh_pane_materials(self):
-        base_color = color.hex(self.current_pane_hex)
+        # Bepaal transparantie en alpha op basis van de naam
         is_transparent = 'Glass' in self.current_pane_mat_name or 'Plastic' in self.current_pane_mat_name
         alpha_val = 0.4 if 'Glass' in self.current_pane_mat_name else (0.8 if 'Plastic' in self.current_pane_mat_name else 1.0)
         
-        normal_color = color.rgba(base_color.r * 255, base_color.g * 255, base_color.b * 255, int(alpha_val * 255))
-        
-        # 1. Create the black line indicator if it doesn't exist yet
         if not hasattr(self, 'door_line'):
             self.door_line = Entity(model='cube', color=color.black, scale=(0.02, 1, 0.02), enabled=False)
             self.door_line.is_door_indicator = True 
 
         self.door_line.enabled = False
         
-        # 2. Map the dropdown states to their respective entity keys
         door_mapping = {
             'Left Front': 'front_panel_left',
             'Right Front': 'front_panel_right',
@@ -220,17 +294,9 @@ class SplitUI:
         for key in pane_keys:
             entity = self.entities[key]
             
-            # Apply normal color and transparency to ALL panes
-            entity.color = normal_color
-            entity.transparent = is_transparent
-            
-            for child in entity.children:
-                if getattr(child, 'is_door_indicator', False): 
-                    continue 
-                child.color = normal_color
-                child.transparent = is_transparent
+            # Geef simpelweg self.current_pane_hex door aan de helper functie
+            self._apply_glass_color_recursively(entity, self.current_pane_hex, is_transparent, alpha_val)
                 
-            # 3. If this pane is selected as the door, attach and enable the black line
             if self.door_state in door_mapping and door_mapping[self.door_state] == key:
                 self.door_line.parent = entity
                 self.door_line.position = (0, 0, 0) 
@@ -251,6 +317,12 @@ class SplitUI:
         self.new_mat_name.text = ''
         self.new_mat_color.text = ''
         self.new_mat_price.text = ''
+        
+    def save_offerte(self):
+        database.add_offerte(self.offerte_client.text, self.offerte_height.text, self.offerte_weight.text)
+        self.offerte_client.text = ''
+        self.offerte_height.text = ''
+        self.offerte_weight.text = ''
 
     def update_layout(self):
         self.window_ent.x = window.top_right.x

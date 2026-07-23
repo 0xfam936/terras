@@ -66,3 +66,20 @@ def add_offerte(client_name, terrace_height, weight):
               (client_name, float(terrace_height), float(weight)))
     conn.commit()
     conn.close()
+
+
+
+def get_latest_offerte():
+    conn = sqlite3.connect(DB_NAME)
+    c = conn.cursor()
+    # Fetch the most recently saved offerte
+    c.execute('SELECT client_name, terrace_height, weight FROM offerte ORDER BY id DESC LIMIT 1')
+    result = c.fetchone()
+    conn.close()
+    return result
+
+
+
+
+
+
