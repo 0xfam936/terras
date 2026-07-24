@@ -1,85 +1,121 @@
 import sqlite3
 import os
 
-DB_NAME = 'configurator.db'
+DB_NAME = "terras_configurator.db"
 
 def setup_database():
+    """
+    Checks if the database exists. Creates tables if missing and populates 
+    initial materials, color options (RAL), and pricing from the Vira catalog.
+    """
     conn = sqlite3.connect(DB_NAME)
-    c = conn.cursor()
-    
-    # Create Material Table
-    c.execute('''
-        CREATE TABLE IF NOT EXISTS material (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            name TEXT,
-            color_code TEXT,
-            price_per_m3 REAL
-        )
-    ''')
-    
-    # Create Offerte Table
-    c.execute('''
-        CREATE TABLE IF NOT EXISTS offerte (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            client_name TEXT,
-            terrace_height REAL,
-            weight REAL
-        )
-    ''')
-    
-    # Populate standard materials if empty
-    c.execute('SELECT COUNT(*) FROM material')
-    if c.fetchone()[0] == 0:
-        standard_materials = [
-            ('Dark Grey', '#2A2D34', 120.50),
-            ('White', '#FFFFFF', 110.00),
-            ('Wood', '#A0522D', 135.00),
-            ('Clear Glass', '#96B4DC', 250.00),
-            ('Opaque Plastic', '#F0F0F0', 85.00),
-            ('Solid Iron', '#3A3D42', 150.00)
-        ]
-        c.executemany('INSERT INTO material (name, color_code, price_per_m3) VALUES (?, ?, ?)', standard_materials)
-        
-    conn.commit()
-    conn.close()
+    cursor = conn.cursor()
 
-def add_material(name, color_code, price):
-    conn = sqlite3.connect(DB_NAME)
-    c = conn.cursor()
-    c.execute('INSERT INTO material (name, color_code, price_per_m3) VALUES (?, ?, ?)', (name, color_code, float(price)))
+    # Create Materials Table
+    cursor.execute('''
+    CREATE TABLE IF NOT EXISTS materials (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        name TEXT UNIQUE,
+        hex_code TEXT,
+        price_per_unit REAL
+    )
+    ''')
+
+    # Create Offertes (Quotations) Table
+    cursor.execute('''
+    CREATE TABLE IF NOT EXISTS offertes (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        client_name TEXT,
+        terrace_height REAL,
+        terrace_weight REAL,
+        width REAL DEFAULT 5.0,
+        depth REAL DEFAULT 3.0,
+        frame_material TEXT,
+        glass_material TEXT,
+        total_price REAL,
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+    )
+    ''')
+
+    # Seed catalog if empty
+    cursor.execute("SELECT COUNT(*) FROM materials")
+    if cursor.fetchone()[0] == 0:
+        default_catalog = [
+            # Frame Colors (RAL Finish Options)
+            ('RAL 7016 Antraciet', '#383E42', 110.00),
+            ('RAL 9005 Zwart', '#0A0A0A', 110.00),
+            ('RAL 9001 Crème', '#EFEBD9', 110.00),
+            
+            # Polycarbonate & Glass Roof/Pane Materials (per m²)
+            ('Polycarbonaat Opaal/Helder 16mm', '#E8ECEF', 20.35),
+            ('Polycarbonaat Blackline 16mm', '#22252A', 36.30),
+            ('Polycarbonaat Smoke 16mm', '#707A84', 25.30),
+            ('Clear Glass 4.4.2 (8.76mm)', '#96B4DC', 45.00),
+            ('Opaal Glass 4.4.2 (8.76mm)', '#D3DEEE', 50.00),
+            ('Getint Glass 4.4.2 (8.76mm)', '#4D5866', 60.00)
+        ]
+        cursor.executemany(
+            "INSERT INTO materials (name, hex_code, price_per_unit) VALUES (?, ?, ?)",
+            default_catalog
+        )
+
     conn.commit()
     conn.close()
 
 def get_materials():
+    """Fetches all material tuples (Name, Hex Code, Price) for the UI."""
     conn = sqlite3.connect(DB_NAME)
-    c = conn.cursor()
-    c.execute('SELECT name, color_code, price_per_m3 FROM material')
-    mats = c.fetchall()
+    cursor = conn.cursor()
+    cursor.execute("SELECT name, hex_code, price_per_unit FROM materials")
+    materials = cursor.fetchall()
     conn.close()
-    return mats
+    return materials
 
-# Add this to the bottom of database.py
-def add_offerte(client_name, terrace_height, weight):
+def add_material(name, hex_code, price):
+    """Adds a custom material or color to the database."""
     conn = sqlite3.connect(DB_NAME)
-    c = conn.cursor()
-    c.execute('INSERT INTO offerte (client_name, terrace_height, weight) VALUES (?, ?, ?)', 
-              (client_name, float(terrace_height), float(weight)))
+    cursor = conn.cursor()
+    try:
+        cursor.execute(
+            "INSERT INTO materials (name, hex_code, price_per_unit) VALUES (?, ?, ?)",
+            (name, hex_code, float(price) if price else 0.0)
+        )
+        conn.commit()
+    except sqlite3.IntegrityError:
+        pass  # Material already exists
+    finally:
+        conn.close()
+
+def add_offerte(client_name, height, weight, width=5.0, depth=3.0, frame_mat="RAL 7016 Antraciet", glass_mat="Clear Glass 4.4.2"):
+    """Calculates price estimate based on dimensions and saves offerte to DB."""
+    conn = sqlite3.connect(DB_NAME)
+    cursor = conn.cursor()
+    
+    h = float(height) if height else 2.0
+    w = float(width) if width else 5.0
+    d = float(depth) if depth else 3.0
+    wt = float(weight) if weight else 200.0
+    
+    # Calculation formula: Area pricing + Structural height rate + Base hardware cost
+    area = w * d
+    total_price = (area * 95.0) + (h * 140.0) + (wt * 0.75)
+    
+    cursor.execute('''
+    INSERT INTO offertes (client_name, terrace_height, terrace_weight, width, depth, frame_material, glass_material, total_price)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+    ''', (client_name, h, wt, w, d, frame_mat, glass_mat, round(total_price, 2)))
+    
     conn.commit()
     conn.close()
 
-
-
 def get_latest_offerte():
+    """Retrieves the most recently generated offerte record."""
     conn = sqlite3.connect(DB_NAME)
-    c = conn.cursor()
-    # Fetch the most recently saved offerte
-    c.execute('SELECT client_name, terrace_height, weight FROM offerte ORDER BY id DESC LIMIT 1')
-    result = c.fetchone()
+    cursor = conn.cursor()
+    cursor.execute('''
+    SELECT client_name, terrace_height, terrace_weight, width, depth, total_price, created_at 
+    FROM offertes ORDER BY id DESC LIMIT 1
+    ''')
+    row = cursor.fetchone()
     conn.close()
-    return result
-
-
-
-
-
-
+    return row

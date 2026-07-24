@@ -49,9 +49,9 @@ Pc 0.000000
 Pcr 0.030000
 aniso 0.000000
 anisor 0.000000
-map_Kd textures/PavingStones46_col.jpg
-map_Pr textures/PavingStones46_rgh.jpg
-map_Bump -bm 1.000000 textures/PavingStones46_nrm.jpg
+map_Kd assets/models/textures/PavingStones46_col.jpg
+map_Pr assets/models/textures/PavingStones46_rgh.jpg
+map_Bump -bm 1.000000 assets/models/textures/PavingStones46_nrm.jpg
 
 newmtl glass
 Kd 0.800000 0.800000 0.800000
@@ -146,7 +146,7 @@ Pc 0.000000
 Pcr 0.030000
 aniso 0.000000
 anisor 0.000000
-map_Pr textures/TexturesCom_Stucco1_1024_roughness.tif
+map_Pr assets/models/textures/TexturesCom_Stucco1_1024_roughness.png
 
 newmtl naslapny_stresni_rost
 Kd 0.800000 0.800000 0.800000
@@ -246,8 +246,8 @@ Pc 0.000000
 Pcr 0.030000
 aniso 0.000000
 anisor 0.000000
-map_Pr textures/Tiles27_rgh.jpg
-map_Bump -bm 1.000000 textures/Tiles27_nrm.jpg
+map_Pr assets/models/textures/Tiles27_rgh.jpg
+map_Bump -bm 1.000000 assets/models/textures/Tiles27_nrm.jpg
 
 newmtl stucco_white_outdoor
 Kd 0.756511 0.756511 0.756511
@@ -262,8 +262,8 @@ Pc 0.000000
 Pcr 0.030000
 aniso 0.000000
 anisor 0.000000
-map_Pr textures/TexturesCom_Stucco1_1024_roughness.tif
-map_Bump -bm 1.000000 textures/TexturesCom_Stucco1_1024_normal.tif
+map_Pr assets/models/textures/TexturesCom_Stucco1_1024_roughness.png
+map_Bump -bm 1.000000 assets/models/textures/TexturesCom_Stucco1_1024_normal.png
 
 newmtl stucco_yellow_outdoor
 Kd 0.743778 0.576839 0.256867
@@ -278,8 +278,8 @@ Pc 0.000000
 Pcr 0.030000
 aniso 0.000000
 anisor 0.000000
-map_Pr textures/TexturesCom_Stucco1_1024_roughness.tif
-map_Bump -bm 1.000000 textures/TexturesCom_Stucco1_1024_normal.tif
+map_Pr assets/models/textures/TexturesCom_Stucco1_1024_roughness.png
+map_Bump -bm 1.000000 assets/models/textures/TexturesCom_Stucco1_1024_normal.png
 
 newmtl tasky
 Kd 0.361254 0.082023 0.027809
@@ -295,9 +295,9 @@ Pc 0.000000
 Pcr 0.030000
 aniso 0.000000
 anisor 0.000000
-map_Kd textures/Tiles27_col.jpg
-map_Pr textures/Tiles27_rgh.jpg
-map_Bump -bm 1.000000 textures/Tiles27_nrm.jpg
+map_Kd assets/models/textures/Tiles27_col.jpg
+map_Pr assets/models/textures/Tiles27_rgh.jpg
+map_Bump -bm 1.000000 assets/models/textures/Tiles27_nrm.jpg
 
 newmtl white_plastic
 Kd 0.733597 0.733597 0.733597
@@ -342,6 +342,6 @@ Pc 0.000000
 Pcr 0.030000
 aniso 0.000000
 anisor 0.000000
-map_Kd textures/WoodFloor07_col.jpg
-map_Pr textures/WoodFloor07_rgh.jpg
-map_Bump -bm 1.000000 textures/WoodFloor07_nrm.jpg
+map_Kd assets/models/textures/WoodFloor07_col.jpg
+map_Pr assets/models/textures/WoodFloor07_rgh.jpg
+map_Bump -bm 1.000000 assets/models/textures/WoodFloor07_nrm.jpg

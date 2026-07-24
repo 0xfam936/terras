@@ -1,7 +1,9 @@
 from ursina import *
 from ursina.prefabs.dropdown_menu import DropdownMenu, DropdownMenuButton
 import database
-from exporter import generate_pdf_offerte, generate_word_offerte # Added import for exporting
+from exporter import generate_pdf_offerte, generate_word_offerte
+import os
+from panda3d.core import Filename
 
 class SplitUI:
     def __init__(self, entities, start_pos, start_rot):
@@ -20,13 +22,13 @@ class SplitUI:
         
         self.db_materials = database.get_materials()
 
-        # Set default materials so the door logic has a baseline to work with
-        self.current_pane_mat_name = 'Clear Glass'
+        self.current_frame_mat_name = 'RAL 7016 Antraciet'
+        self.current_pane_mat_name = 'Clear Glass 4.4.2 (8.76mm)'
         self.current_pane_hex = '#96B4DC'
         self.door_state = 'None'
 
         # ----------------------------------------------------
-        # FULL SIDEBAR UI (Top to Bottom Docked Right)
+        # FULL SIDEBAR UI
         # ----------------------------------------------------
         self.window_ent = Entity(parent=camera.ui)
         self.sidebar_width = 0.55
@@ -36,45 +38,40 @@ class SplitUI:
         self.header_bg = Entity(parent=self.window_ent, model='quad', color=color.hex('#1A1A1A'), scale=(self.sidebar_width, 0.08), origin=(0.5, 0), y=0.46, z=0.8)
         self.footer_bg = Entity(parent=self.window_ent, model='quad', color=color.hex('#1A1A1A'), scale=(self.sidebar_width, 0.1), origin=(0.5, 0), y=-0.45, z=0.8)
         
-        # Added 'Export' tab
         self.tabs = ['Size', 'Materials', 'Panes', 'Database', 'Offerte', 'Export']
         self.current_tab_index = 0
         self.tab_buttons = []
         
-        # Initialize panels FIRST before building them
         self.dim_panel = Entity(parent=self.window_ent, enabled=True, z=0)
         self.mat_panel = Entity(parent=self.window_ent, enabled=False, z=0)
         self.door_panel = Entity(parent=self.window_ent, enabled=False, z=0)
         self.db_panel = Entity(parent=self.window_ent, enabled=False, z=0)
         self.offerte_panel = Entity(parent=self.window_ent, enabled=False, z=0)
-        self.export_panel = Entity(parent=self.window_ent, enabled=False, z=0) # Added export panel
+        self.export_panel = Entity(parent=self.window_ent, enabled=False, z=0) 
         
-        # Added export_panel to the active panel list
         self.panels = [self.dim_panel, self.mat_panel, self.door_panel, self.db_panel, self.offerte_panel, self.export_panel]
 
-        # Calculate exact spacing for 6 tabs
         for i, tab_name in enumerate(self.tabs):
             btn = Button(
                 parent=self.window_ent, 
                 text=tab_name, 
-                scale=(0.09, 0.06), # Adjusted scale to fit 6 tabs
-                position=(-0.52 + (i * 0.095), 0.46), # Adjusted positioning to fit 6 tabs
+                scale=(0.09, 0.06),
+                position=(-0.52 + (i * 0.095), 0.46),
                 color=color.hex('#222222'),
                 highlight_color=color.hex('#333333'), 
                 pressed_color=color.hex('#555555'),
                 on_click=Func(self.switch_tab, i), 
                 z=0,
-                text_scale=0.70 # Adjusted text scale to fit 6 tabs
+                text_scale=0.70 
             )
             self.tab_buttons.append(btn)
 
-        # Build all panel contents
         self.build_dimensions_tab()
         self.build_materials_tab()
         self.build_panes_tab()
         self.build_database_tab()
         self.build_offerte_tab()
-        self.build_export_tab() # Call to build the new export tab
+        self.build_export_tab() 
 
         self.next_btn = Button(
             parent=self.window_ent, text='Next Step ->', scale=(0.4, 0.06), position=(self.sidebar_center, -0.45),
@@ -82,7 +79,34 @@ class SplitUI:
         )
 
         self.highlight_active_tab()
+        self.build_view_controls()
 
+    # --- View Controls Logic ---
+    def build_view_controls(self):
+        self.reset_cam_btn = Button(
+            parent=camera.ui, text='Reset Camera', scale=(0.15, 0.05),
+            position=window.top_left + Vec2(0.12, -0.05), color=color.dark_gray, on_click=self.reset_camera, z=0
+        )
+        
+        self.maximize_btn = Button(
+            parent=camera.ui, text='Maximize', scale=(0.15, 0.05),
+            position=window.top_left + Vec2(0.12, -0.12), color=color.dark_gray, on_click=self.toggle_maximize, z=0
+        )
+
+    def reset_camera(self):
+        camera.position = self.start_pos
+        camera.rotation = self.start_rot
+
+    def toggle_maximize(self):
+        self.is_maximized = not self.is_maximized
+        if self.is_maximized:
+            self.window_ent.enabled = False
+            self.maximize_btn.text = 'Minimize'
+        else:
+            self.window_ent.enabled = True
+            self.maximize_btn.text = 'Maximize'
+
+    # --- Tab Building ---
     def build_dimensions_tab(self):
         Text("Width (m):", parent=self.dim_panel, origin=(0.5, 0), position=(-0.35, 0.2))
         self.width_input = InputField(parent=self.dim_panel, default_value='5.0', position=(-0.15, 0.2), scale=(0.15, 0.05))
@@ -98,7 +122,7 @@ class SplitUI:
     def build_materials_tab(self):
         Text("Terrace Frame Material:", parent=self.mat_panel, position=(self.sidebar_center, 0.25), origin=(0, 0))
         self.mat_dropdown = DropdownMenu(text='Select Frame...', parent=self.mat_panel, position=(self.sidebar_center, 0.18), scale=(0.35, 0.05), buttons=[
-            DropdownMenuButton(mat[0], on_click=Func(self.apply_frame_color, mat[1])) for mat in self.db_materials
+            DropdownMenuButton(mat[0], on_click=Func(self.apply_frame_color, mat[0], mat[1])) for mat in self.db_materials
         ])
         
         Text("Roof & Pane Glass Material:", parent=self.mat_panel, position=(self.sidebar_center, 0.05), origin=(0, 0))
@@ -146,41 +170,52 @@ class SplitUI:
         Text("Client Name:", parent=self.offerte_panel, origin=(0.5, 0), position=(-0.35, 0.15))
         self.offerte_client = InputField(parent=self.offerte_panel, position=(-0.15, 0.15), scale=(0.2, 0.05))
         
-        Text("Terrace Height:", parent=self.offerte_panel, origin=(0.5, 0), position=(-0.35, 0.05))
-        self.offerte_height = InputField(parent=self.offerte_panel, position=(-0.15, 0.05), scale=(0.2, 0.05))
+        Text("Weight (kg):", parent=self.offerte_panel, origin=(0.5, 0), position=(-0.35, 0.05))
+        self.offerte_weight = InputField(parent=self.offerte_panel, default_value='200', position=(-0.15, 0.05), scale=(0.2, 0.05))
         
-        Text("Weight:", parent=self.offerte_panel, origin=(0.5, 0), position=(-0.35, -0.05))
-        self.offerte_weight = InputField(parent=self.offerte_panel, position=(-0.15, -0.05), scale=(0.2, 0.05))
-        
-        Button(parent=self.offerte_panel, text='Save Offerte', scale=(0.3, 0.06), position=(self.sidebar_center, -0.20), color=color.green, on_click=self.save_offerte)
+        Button(parent=self.offerte_panel, text='Save Offerte', scale=(0.3, 0.06), position=(self.sidebar_center, -0.15), color=color.green, on_click=self.save_offerte)
 
-    # --- New Export Tab Setup ---
     def build_export_tab(self):
         Text("Export Offerte", parent=self.export_panel, scale=1.2, position=(self.sidebar_center, 0.3), origin=(0, 0))
-        
-        self.export_status = Text("", parent=self.export_panel, position=(self.sidebar_center, 0.15), origin=(0, 0), color=color.yellow)
+        self.export_status = Text("Ready to generate.", parent=self.export_panel, position=(self.sidebar_center, 0.15), origin=(0, 0), color=color.yellow)
         
         Button(
-            parent=self.export_panel, 
-            text='Generate PDF & Word', 
-            scale=(0.4, 0.08), 
-            position=(self.sidebar_center, 0.0), 
-            color=color.azure, 
-            on_click=self.export_documents
+            parent=self.export_panel, text='Generate PDF & Word', scale=(0.4, 0.08), 
+            position=(self.sidebar_center, -0.05), color=color.azure, on_click=self.export_documents
         )
 
     def export_documents(self):
-        # Fetch the latest saved offerte from the database
         latest = database.get_latest_offerte()
         
         if latest:
-            client_name, height, weight = latest
+            # Fix: Correctly unpack all 7 values returned from the database
+            client_name, height, weight, width, depth, total_price, created_at = latest
             
-            # Generate the files
-            pdf_file = generate_pdf_offerte(client_name, height, weight)
-            word_file = generate_word_offerte(client_name, height, weight)
+            # --- Take Screenshot of the 3D Terrace ---
+            # Temporarily hide all UI elements to capture only the 3D scene
+            camera.ui.enabled = False
             
-            self.export_status.text = f"Success!\nSaved:\n{pdf_file}\n{word_file}"
+            img_filename = "temp_3d_view.png"
+            img_path = os.path.abspath(img_filename)
+            
+            # Force engine to render the frame without UI
+            base.graphicsEngine.renderFrame()
+            base.graphicsEngine.renderFrame()
+            base.win.saveScreenshot(Filename(img_path))
+            
+            # Restore UI elements
+            camera.ui.enabled = True
+            
+            # Define export directory
+            export_dir = os.path.abspath("./exports")
+            if not os.path.exists(export_dir):
+                os.makedirs(export_dir)
+            
+            # Pass all values and the image path to the exporters
+            pdf_file = generate_pdf_offerte(client_name, height, weight, width, depth, total_price, img_path, export_dir)
+            word_file = generate_word_offerte(client_name, height, weight, width, depth, total_price, img_path, export_dir)
+            
+            self.export_status.text = f"Success!\nSaved in:\n{export_dir}"
             self.export_status.color = color.green
         else:
             self.export_status.text = "Error: No Offerte found\nin database."
@@ -237,12 +272,12 @@ class SplitUI:
 
     # --- Materials & Visuals ---
     def _apply_frame_color_recursively(self, entity, hex_code):
-        # Gebruikt de hex code direct
         entity.color = color.hex(hex_code)
         for child in entity.children:
             self._apply_frame_color_recursively(child, hex_code)
 
-    def apply_frame_color(self, hex_code):
+    def apply_frame_color(self, mat_name, hex_code):
+        self.current_frame_mat_name = mat_name
         frame_parts = ['terrace', 'backpoles', 'frontpole']
         for part in frame_parts:
             self._apply_frame_color_recursively(self.entities[part], hex_code)
@@ -258,21 +293,17 @@ class SplitUI:
         self.refresh_pane_materials()
 
     def _apply_glass_color_recursively(self, entity, hex_code, is_transparent, alpha_val):
-        # Gebruikt de hex code direct, en regelt transparantie via de aparte alpha property
         entity.color = color.hex(hex_code)
         entity.transparent = is_transparent
         entity.alpha = alpha_val
-        
         entity.unlit = True
         entity.double_sided = True
-        
         for child in entity.children:
             if getattr(child, 'is_door_indicator', False):
                 continue
             self._apply_glass_color_recursively(child, hex_code, is_transparent, alpha_val)
 
     def refresh_pane_materials(self):
-        # Bepaal transparantie en alpha op basis van de naam
         is_transparent = 'Glass' in self.current_pane_mat_name or 'Plastic' in self.current_pane_mat_name
         alpha_val = 0.4 if 'Glass' in self.current_pane_mat_name else (0.8 if 'Plastic' in self.current_pane_mat_name else 1.0)
         
@@ -281,22 +312,12 @@ class SplitUI:
             self.door_line.is_door_indicator = True 
 
         self.door_line.enabled = False
-        
-        door_mapping = {
-            'Left Front': 'front_panel_left',
-            'Right Front': 'front_panel_right',
-            'Left Side': 'left_pane',
-            'Right Side': 'right_pane'
-        }
-
+        door_mapping = {'Left Front': 'front_panel_left', 'Right Front': 'front_panel_right', 'Left Side': 'left_pane', 'Right Side': 'right_pane'}
         pane_keys = ['terrace_top', 'top_side_pane', 'left_pane', 'right_pane', 'front_panel_left', 'front_panel_right']
         
         for key in pane_keys:
             entity = self.entities[key]
-            
-            # Geef simpelweg self.current_pane_hex door aan de helper functie
             self._apply_glass_color_recursively(entity, self.current_pane_hex, is_transparent, alpha_val)
-                
             if self.door_state in door_mapping and door_mapping[self.door_state] == key:
                 self.door_line.parent = entity
                 self.door_line.position = (0, 0, 0) 
@@ -305,7 +326,6 @@ class SplitUI:
     def toggle_entity(self, entity_key, btn_prefix):
         entity = self.entities[entity_key]
         entity.enabled = not entity.enabled
-        
         target_btn = getattr(self, f"{entity_key}_btn", None)
         if target_btn:
             target_btn.text = f'{btn_prefix}: {"ON" if entity.enabled else "OFF"}'
@@ -319,10 +339,24 @@ class SplitUI:
         self.new_mat_price.text = ''
         
     def save_offerte(self):
-        database.add_offerte(self.offerte_client.text, self.offerte_height.text, self.offerte_weight.text)
+        # Read the values directly from the Dimensions & UI state
+        w = self.width_input.text
+        h = self.height_input.text
+        d = self.depth_input.text
+        
+        database.add_offerte(
+            client_name=self.offerte_client.text, 
+            height=h, 
+            weight=self.offerte_weight.text,
+            width=w,
+            depth=d,
+            frame_mat=self.current_frame_mat_name,
+            glass_mat=self.current_pane_mat_name
+        )
         self.offerte_client.text = ''
-        self.offerte_height.text = ''
-        self.offerte_weight.text = ''
 
     def update_layout(self):
         self.window_ent.x = window.top_right.x
+        if hasattr(self, 'reset_cam_btn') and hasattr(self, 'maximize_btn'):
+            self.reset_cam_btn.position = window.top_left + Vec2(0.12, -0.05)
+            self.maximize_btn.position = window.top_left + Vec2(0.12, -0.12)
