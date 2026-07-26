@@ -54,6 +54,47 @@ def setup_complete_database():
             kleur_naam TEXT NOT NULL,
             hex_code TEXT NOT NULL
         );
+        CREATE TABLE IF NOT EXISTS offertes (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            client_name TEXT,
+            terrace_height REAL,
+            width REAL DEFAULT 5.0,
+            depth REAL DEFAULT 3.0,
+            
+            -- Materialen, Kleuren & Prijzen
+            frame_material TEXT,
+            frame_color TEXT,
+            frame_price REAL DEFAULT 0.0,
+            
+            top_pane_material TEXT,
+            top_pane_color TEXT,
+            top_pane_price REAL DEFAULT 0.0,
+            
+            top_side_panes_material TEXT,
+            top_side_panes_color TEXT,
+            top_side_panes_price REAL DEFAULT 0.0,
+            
+            left_pane_material TEXT,
+            left_pane_color TEXT,
+            left_pane_price REAL DEFAULT 0.0,
+            
+            right_pane_material TEXT,
+            right_pane_color TEXT,
+            right_pane_price REAL DEFAULT 0.0,
+            
+            front_panes_material TEXT,
+            front_panes_color TEXT,
+            front_panes_price REAL DEFAULT 0.0,
+            
+            -- Extra toebehoren als JSON tekst array
+            artikelen_toebehoren TEXT, 
+            artikelen_toebehoren_price REAL DEFAULT 0.0,
+            
+            -- Totaalprijzen
+            total_buy_price REAL,
+            total_sell_price REAL,
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        );
     ''')
 
     print("Data invoeren...")

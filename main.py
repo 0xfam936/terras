@@ -5,10 +5,10 @@ loadPrcFileData('', 'multisamples 8')  # Or 4 if 8 causes performance issues
 from ursina import *
 from world import create_world
 from ui import SplitUI
-import database
+import setup_database
 
-# Initialize DB
-database.setup_database()
+# Initialize DB using the updated function name
+setup_database.setup_complete_database()
 
 app = Ursina()
 
