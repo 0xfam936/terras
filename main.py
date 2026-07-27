@@ -1,21 +1,20 @@
+import os
 from panda3d.core import loadPrcFileData, AntialiasAttrib
 loadPrcFileData('', 'framebuffer-multisample 1')
-loadPrcFileData('', 'multisamples 8')  # Or 4 if 8 causes performance issues
+loadPrcFileData('', 'multisamples 8')
 
 from ursina import *
 from world import create_world
 from ui import SplitUI
 import setup_database
 
-# Initialize DB using the updated function name
-setup_database.setup_complete_database()
+# Only run setup if database.db does not exist[cite: 1, 4]
+if not os.path.exists('terras.db'):
+    setup_database.create_and_populate_db('terras.db')
 
 app = Ursina()
 
-# --- THE MISSING PIECE ---
-# Force the renderer to actually use the multisampling on your models
 render.setAntialias(AntialiasAttrib.MMultisample)
-# -------------------------
 
 START_POS = (-60.12, 15.09, -25.55)
 START_ROT = (10.12, 76.77, 0.00)
@@ -26,13 +25,11 @@ camera.rotation = START_ROT
 window.fps_counter.enabled = False
 window.exit_button.enabled = False
 
-# Fetch all models as a single dictionary and load UI
 entities = create_world()
 ui = SplitUI(entities, START_POS, START_ROT)
 
 def update():
     ui.update_layout()
-
     move_speed = 10 * time.dt
     vertical_speed = 20 * time.dt  
     look_sensitivity = 100  
@@ -51,9 +48,9 @@ def update():
 def input(key):
     if key == 'escape':
         mouse.locked = False
-    
     if key == 'left mouse down':
-        if mouse.x < 0: 
+       if mouse.x < 0 and mouse.hovered_entity is None: 
             mouse.locked = True
+
 
 app.run()
