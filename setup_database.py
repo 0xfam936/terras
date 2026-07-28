@@ -1,7 +1,7 @@
 import sqlite3
 
 def create_and_populate_db(db_name="terras.db"):
-    """Maakt de database aan en vult deze met frame-, kleuren- en paneeldata."""
+    """Maakt de database aan en vult deze met frame-, kleuren-, paneel- en zijpaneeldata."""
     conn = sqlite3.connect(db_name)
     cursor = conn.cursor()
 
@@ -39,6 +39,18 @@ def create_and_populate_db(db_name="terras.db"):
         price_per_m2 REAL,
         cost_price_per_m2 REAL DEFAULT 0.0,
         UNIQUE(description)
+    )''')
+
+    # Zijpanelen (Geënt op dakpaneel-structuur, inclusief kleurframe opties en Belgische marktprijzen)
+    cursor.execute('''
+    CREATE TABLE IF NOT EXISTS side_panes (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        material TEXT,
+        description TEXT,
+        frame_color_option TEXT,
+        price_per_m2 REAL,
+        cost_price_per_m2 REAL DEFAULT 0.0,
+        UNIQUE(description, frame_color_option)
     )''')
 
     # Accessoires[cite: 1]
@@ -143,6 +155,26 @@ def create_and_populate_db(db_name="terras.db"):
         INSERT OR IGNORE INTO roof_panes (material, description, price_per_m2, cost_price_per_m2) 
         VALUES (?, ?, ?, ?)
     ''', panes_data)
+
+    # Seed side_panes with roof_panes data, frame color specifications, and adjusted Belgian market pricing (incl. margins)
+    side_panes_data = [
+        ('Panneel', 'Opaal/helder 16 mm', 'RAL 7016 (Antraciet)', 24.50, 14.00),
+        ('Paneel', 'Opaal/helder 16 mm', 'RAL 9005 (Zwart)', 24.50, 14.00),
+        ('Paneel', 'Opaal/helder 16 mm', 'RAL 9001 (Crème/Wit)', 22.50, 13.00),
+        ('Paneel', 'Blackline 16 mm', 'RAL 7016 (Antraciet)', 42.00, 25.00),
+        ('Paneel', 'Blackline 16 mm', 'RAL 9005 (Zwart)', 42.00, 25.00),
+        ('Paneel', 'Smoke 16 mm', 'RAL 7016 (Antraciet)', 30.00, 17.50),
+        ('Paneel', 'Smoke 16 mm', 'RAL 9005 (Zwart)', 30.00, 17.50),
+        ('Paneel', 'Opaal 25 mm', 'RAL 7016 (Antraciet)', 48.50, 30.00),
+        ('Glas', '4.4.2 Gelaagd Glas Helder', 'RAL 7016 (Antraciet)', 54.00, 35.00),
+        ('Glas', '4.4.2 Gelaagd Glas Helder', 'RAL 9005 (Zwart)', 54.00, 35.00),
+        ('Glas', '4.4.2 Gelaagd Glas Opaal', 'RAL 7016 (Antraciet)', 59.50, 39.00),
+        ('Glas', '4.4.2 Gelaagd Glas Getint', 'RAL 7016 (Antraciet)', 71.00, 46.00)
+    ]
+    cursor.executemany('''
+        INSERT OR IGNORE INTO side_panes (material, description, frame_color_option, price_per_m2, cost_price_per_m2) 
+        VALUES (?, ?, ?, ?, ?)
+    ''', side_panes_data)
 
     accessories_data = [
         ('LED Lamp 1 Watt (Ingebouwd)', 'per stuk', 8.26, 4.00),
@@ -317,7 +349,30 @@ def remove_roof_pane(conn, pane_id):
     conn.commit()
 
 # ==========================================
-# 7. ACCESSORIES CRUD
+# 7. SIDE PANES CRUD
+# ==========================================
+def add_side_pane(conn, material, description, frame_color_option, price_per_m2, cost_price_per_m2):
+    cursor = conn.cursor()
+    cursor.execute("INSERT OR IGNORE INTO side_panes (material, description, frame_color_option, price_per_m2, cost_price_per_m2) VALUES (?, ?, ?, ?, ?)", (material, description, frame_color_option, price_per_m2, cost_price_per_m2))
+    conn.commit()
+
+def get_side_pane(conn, pane_id):
+    cursor = conn.cursor()
+    cursor.execute("SELECT * FROM side_panes WHERE id = ?", (pane_id,))
+    return cursor.fetchone()
+
+def update_side_pane(conn, pane_id, price_per_m2, cost_price_per_m2):
+    cursor = conn.cursor()
+    cursor.execute("UPDATE side_panes SET price_per_m2 = ?, cost_price_per_m2 = ? WHERE id = ?", (price_per_m2, cost_price_per_m2, pane_id))
+    conn.commit()
+
+def remove_side_pane(conn, pane_id):
+    cursor = conn.cursor()
+    cursor.execute("DELETE FROM side_panes WHERE id = ?", (pane_id,))
+    conn.commit()
+
+# ==========================================
+# 8. ACCESSORIES CRUD
 # ==========================================
 def add_accessory(conn, item_name, unit, price, cost_price):
     cursor = conn.cursor()
@@ -340,7 +395,7 @@ def remove_accessory(conn, accessory_id):
     conn.commit()
 
 # ==========================================
-# 8. TEST RUN
+# 9. TEST RUN
 # ==========================================
 if __name__ == "__main__":
     db_connection = create_and_populate_db()

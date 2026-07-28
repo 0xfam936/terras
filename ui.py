@@ -17,9 +17,10 @@ class SplitUI:
         self.house_start_z = entities['house'].z
         self.house_start_y = entities['house'].y
         
-        # Connect correctly with setup_database connection and fetch colors schema
+        # Connect correctly with setup_database connection and fetch colors schema[cite: 1]
         self.db_conn = database.create_and_populate_db("terras.db")
         self.db_colors = self.fetch_db_colors()
+        self.db_side_panes = self.fetch_db_side_panes()
 
         self.current_pane_mat_name = 'Clear Glass'
         self.current_pane_hex = '#96B4DC'
@@ -30,13 +31,13 @@ class SplitUI:
             'terrace': {'mat_name': 'Select Frame...', 'hex': '#383E42'},
             'backpoles': {'mat_name': 'Select Frame...', 'hex': '#383E42'},
             'front_pole_mid': {'mat_name': 'Select Frame...', 'hex': '#383E42'},
-            'left_pane': {'mat_name': 'Select Glass...', 'hex': '#96B4DC'},
-            'right_pane': {'mat_name': 'Select Glass...', 'hex': '#96B4DC'},
-            'front_panel_left': {'mat_name': 'Select Glass...', 'hex': '#96B4DC'},
-            'front_panel_right': {'mat_name': 'Select Glass...', 'hex': '#96B4DC'},
-            'front_pane_no_pole': {'mat_name': 'Select Glass...', 'hex': '#96B4DC'},
+            'left_pane': {'mat_name': 'Select Side Pane...', 'hex': '#96B4DC'},
+            'right_pane': {'mat_name': 'Select Side Pane...', 'hex': '#96B4DC'},
+            'front_panel_left': {'mat_name': 'Select Side Pane...', 'hex': '#96B4DC'},
+            'front_panel_right': {'mat_name': 'Select Side Pane...', 'hex': '#96B4DC'},
+            'front_pane_no_pole': {'mat_name': 'Select Side Pane...', 'hex': '#96B4DC'},
             'terrace_top': {'mat_name': 'Select Glass...', 'hex': '#96B4DC'},
-            'top_side_pane': {'mat_name': 'Select Glass...', 'hex': '#96B4DC'}
+            'top_side_pane': {'mat_name': 'Select Panel / Glass...', 'hex': '#383E42'}
         }
 
         # ----------------------------------------------------
@@ -50,15 +51,15 @@ class SplitUI:
         self.header_bg = Entity(parent=self.window_ent, model='quad', color=color.hex('#1A1A1A'), scale=(self.sidebar_width, 0.08), origin=(0.5, 0), y=0.46, z=0.8)
         self.footer_bg = Entity(parent=self.window_ent, model='quad', color=color.hex('#1A1A1A'), scale=(self.sidebar_width, 0.1), origin=(0.5, 0), y=-0.45, z=0.8)
         
-        self.tabs = ['Model', 'Materials', 'Panes', 'Database']
+        self.tabs = ['Model', 'Materials']
         self.current_tab_index = 0
         self.tab_buttons = []
         self.panels = []
 
         for i, tab_name in enumerate(self.tabs):
             btn = Button(
-                parent=self.window_ent, text=tab_name, scale=(0.12, 0.06),
-                position=(-0.48 + (i * 0.13), 0.46), color=color.hex('#222222'),
+                parent=self.window_ent, text=tab_name, scale=(0.2, 0.06),
+                position=(-0.43 + (i * 0.25), 0.46), color=color.hex('#222222'),
                 highlight_color=color.hex('#333333'), pressed_color=color.hex('#555555'),
                 on_click=Func(self.switch_tab, i), z=0
             )
@@ -66,14 +67,10 @@ class SplitUI:
 
         self.dim_panel = Entity(parent=self.window_ent, enabled=True, z=0)
         self.mat_panel = Entity(parent=self.window_ent, enabled=False, z=0)
-        self.door_panel = Entity(parent=self.window_ent, enabled=False, z=0)
-        self.db_panel = Entity(parent=self.window_ent, enabled=False, z=0)
-        self.panels = [self.dim_panel, self.mat_panel, self.door_panel, self.db_panel]
+        self.panels = [self.dim_panel, self.mat_panel]
 
         self.build_model_tab()
         self.build_materials_tab()
-        self.build_panes_tab()
-        self.build_database_tab()
 
         self.next_btn = Button(
             parent=self.window_ent, text='Next Step ->', scale=(0.4, 0.06), position=(self.sidebar_center, -0.45),
@@ -94,6 +91,12 @@ class SplitUI:
         cursor.execute("SELECT material, description FROM roof_panes")
         rows = cursor.fetchall()
         return [f"{row[0]} ({row[1]})" for row in rows]
+
+    def fetch_db_side_panes(self):
+        cursor = self.db_conn.cursor()
+        cursor.execute("SELECT material, description, frame_color_option FROM side_panes")
+        rows = cursor.fetchall()
+        return [f"{row[0]} - {row[1]} [{row[2]}]" for row in rows]
 
     def build_model_tab(self):
         Text("Width (cm):", parent=self.dim_panel, origin=(0.5, 0), position=(-0.35, 0.35))
@@ -121,11 +124,11 @@ class SplitUI:
 
     def sync_button_states(self):
         mappings = [
-            ('backpoles', [getattr(self, 'backpoles_btn', None), getattr(self, 'pane_backpoles_btn', None)], 'Back Poles'),
-            ('left_pane', [getattr(self, 'left_pane_btn', None), getattr(self, 'pane_left_btn', None)], 'Left Panel'),
-            ('right_pane', [getattr(self, 'right_pane_btn', None), getattr(self, 'pane_right_btn', None)], 'Right Panel'),
-            ('front_panel_left', [getattr(self, 'front_panel_left_btn', None), getattr(self, 'pane_front_left_btn', None)], 'Front Left Panel'),
-            ('front_panel_right', [getattr(self, 'front_panel_right_btn', None), getattr(self, 'pane_front_right_btn', None)], 'Front Right Panel'),
+            ('backpoles', [getattr(self, 'backpoles_btn', None)], 'Back Poles'),
+            ('left_pane', [getattr(self, 'left_pane_btn', None)], 'Left Panel'),
+            ('right_pane', [getattr(self, 'right_pane_btn', None)], 'Right Panel'),
+            ('front_panel_left', [getattr(self, 'front_panel_left_btn', None)], 'Front Left Panel'),
+            ('front_panel_right', [getattr(self, 'front_panel_right_btn', None)], 'Front Right Panel'),
             ('front_pane_no_pole', [getattr(self, 'front_pane_no_pole_btn', None)], 'Front Panel (No Poles)')
         ]
         for entity_key, btn_list, prefix in mappings:
@@ -137,35 +140,60 @@ class SplitUI:
                         btn.color = color.green if is_on else color.dark_gray
         
         self.update_material_row_visibility()
-
+    
+    
     def build_materials_tab(self):
         self.mat_title_text = Text("Per-Element Material Selection:", parent=self.mat_panel, position=(self.sidebar_center, 0.40), origin=(0, 0))
 
         roof_pane_options = self.fetch_db_roof_panes()
+        side_pane_options = self.fetch_db_side_panes()
+        
+        # Build options for top side pane including glass/polycarbonate and solid frame color panels
+        top_side_pane_options = list(roof_pane_options)
+        for col_name, hex_code in self.db_colors:
+            top_side_pane_options.append(f"Panel - Solid {col_name}")
 
         element_rows = [
-            ('Main Frame & Poles', 'terrace'),
+            ('Main Frame', 'terrace'),
             ('Roof Top', 'terrace_top'),
-            ('Left Panel', 'left_pane'),
-            ('Right Panel', 'right_pane'),
+            ('Top Side Pane', 'top_side_pane'),
+            ('Left Panel', 'left_panel'),
+            ('Right Panel', 'right_panel'),
             ('Front Left Panel', 'front_panel_left'),
             ('Front Right Panel', 'front_panel_right'),
             ('Front Panel (No Poles)', 'front_pane_no_pole')
         ]
 
         self.element_rows_ui = {}
-        start_y = 0.32
-        step_y = 0.08
+        
+        # --- ADJUSTED SPACING VALUES ---
+        start_y = 0.36     
+        step_y = 0.095     # Increased vertical distance to prevent overlapping items
+        
+
+        total_rows = len(element_rows)
+
 
         for i, (label_text, entity_key) in enumerate(element_rows):
             y_pos = start_y - (i * step_y)
             
-            label = Text(label_text, parent=self.mat_panel, position=(self.sidebar_center, y_pos), scale=0.9, origin=(0, 0))
+            # Label position
+            label = Text(label_text, parent=self.mat_panel, position=(self.sidebar_center, y_pos), scale=0.85, origin=(0, 0))
             
             if entity_key == 'terrace_top':
                 dropdown_buttons = [
                     DropdownMenuButton(opt, on_click=Func(self.apply_roof_pane_material, opt)) 
                     for opt in roof_pane_options
+                ]
+            elif entity_key == 'top_side_pane':
+                dropdown_buttons = [
+                    DropdownMenuButton(opt, on_click=Func(self.apply_top_side_pane_material, opt)) 
+                    for opt in top_side_pane_options
+                ]
+            elif entity_key in ['left_pane', 'right_pane', 'front_panel_left', 'front_panel_right', 'front_pane_no_pole']:
+                dropdown_buttons = [
+                    DropdownMenuButton(opt, on_click=Func(self.apply_side_pane_material, entity_key, opt)) 
+                    for opt in side_pane_options
                 ]
             else:
                 dropdown_buttons = [
@@ -173,24 +201,27 @@ class SplitUI:
                     for mat in self.db_colors
                 ]
 
+            # Decreasing Z-index per element dynamically ensures earlier dropdowns render above later rows
             dropdown = DropdownMenu(
                 text='Select Material...',
                 parent=self.mat_panel,
-                position=(self.sidebar_center, y_pos - 0.035),
-                scale=(0.35, 0.04),
-                buttons=dropdown_buttons
-            )
+                position=(self.sidebar_center - 0.175, y_pos - 0.015),
+                scale=(0.35, 0.038),
+                buttons=dropdown_buttons,
+                z=(-1 * (total_rows - i))
+                )
             
             self.element_rows_ui[entity_key] = {'label': label, 'dropdown': dropdown}
 
         self.update_material_row_visibility()
+
 
     def update_material_row_visibility(self):
         if not hasattr(self, 'element_rows_ui'):
             return
             
         for key, ui_dict in self.element_rows_ui.items():
-            if key in ['terrace', 'terrace_top']:
+            if key in ['terrace', 'terrace_top', 'top_side_pane']:
                 is_on = True
             elif key in self.entities:
                 is_on = self.entities[key].enabled
@@ -199,40 +230,6 @@ class SplitUI:
 
             ui_dict['label'].enabled = is_on
             ui_dict['dropdown'].enabled = is_on
-
-    def build_panes_tab(self):
-        Text("Enclosure Panes:", parent=self.door_panel, position=(self.sidebar_center, 0.3), origin=(0, 0))
-        self.pane_left_btn = Button(parent=self.door_panel, text='Side Left: OFF', scale=(0.35, 0.05), position=(self.sidebar_center, 0.22), color=color.dark_gray, on_click=Func(self.toggle_entity, 'left_pane', 'Side Left'))
-        self.pane_right_btn = Button(parent=self.door_panel, text='Side Right: OFF', scale=(0.35, 0.05), position=(self.sidebar_center, 0.15), color=color.dark_gray, on_click=Func(self.toggle_entity, 'right_pane', 'Side Right'))
-        self.pane_front_left_btn = Button(parent=self.door_panel, text='Front Left: OFF', scale=(0.35, 0.05), position=(self.sidebar_center, 0.08), color=color.dark_gray, on_click=Func(self.toggle_entity, 'front_panel_left', 'Front Left'))
-        self.pane_front_right_btn = Button(parent=self.door_panel, text='Front Right: OFF', scale=(0.35, 0.05), position=(self.sidebar_center, 0.01), color=color.dark_gray, on_click=Func(self.toggle_entity, 'front_panel_right', 'Front Right'))
-
-        Text("Doors Configuration:", parent=self.door_panel, position=(self.sidebar_center, -0.1), origin=(0, 0))
-        self.placement_dropdown = DropdownMenu(text='Door: None', parent=self.door_panel, position=(self.sidebar_center, -0.18), scale=(0.35, 0.05), buttons=(
-            DropdownMenuButton('None', on_click=Func(self.set_door, 'None')),
-            DropdownMenuButton('Left Front', on_click=Func(self.set_door, 'Left Front')),
-            DropdownMenuButton('Right Front', on_click=Func(self.set_door, 'Right Front')),
-            DropdownMenuButton('Left Side', on_click=Func(self.set_door, 'Left Side')),
-            DropdownMenuButton('Right Side', on_click=Func(self.set_door, 'Right Side'))
-        ))
-
-        Text("Poles Configuration:", parent=self.door_panel, position=(self.sidebar_center, -0.26), origin=(0, 0))
-        self.pane_backpoles_btn = Button(parent=self.door_panel, text='Backpoles: OFF', scale=(0.35, 0.05), position=(self.sidebar_center, -0.33), color=color.dark_gray, on_click=Func(self.toggle_entity, 'backpoles', 'Backpoles'))
-        self.frontpole_btn = Button(parent=self.door_panel, text='Frontpole: OFF', scale=(0.35, 0.05), position=(self.sidebar_center, -0.40), color=color.dark_gray, on_click=Func(self.toggle_entity, 'front_pole_mid', 'Frontpole'))
-
-    def build_database_tab(self):
-        Text("Add New RAL Color", parent=self.db_panel, scale=1.2, position=(self.sidebar_center, 0.3), origin=(0, 0))
-        
-        Text("RAL Code:", parent=self.db_panel, origin=(0.5, 0), position=(-0.35, 0.20))
-        self.new_mat_name = InputField(parent=self.db_panel, position=(-0.15, 0.20), scale=(0.2, 0.05))
-        
-        Text("Color Name:", parent=self.db_panel, origin=(0.5, 0), position=(-0.35, 0.12))
-        self.new_mat_color_name = InputField(parent=self.db_panel, position=(-0.15, 0.12), scale=(0.2, 0.05))
-
-        Text("Hex Color:", parent=self.db_panel, origin=(0.5, 0), position=(-0.35, 0.04))
-        self.new_mat_color = InputField(parent=self.db_panel, default_value='#383E42', position=(-0.15, 0.04), scale=(0.2, 0.05))
-        
-        Button(parent=self.db_panel, text='Save to DB', scale=(0.3, 0.06), position=(self.sidebar_center, -0.08), color=color.green, on_click=self.save_material)
 
     def switch_tab(self, index):
         self.panels[self.current_tab_index].enabled = False
@@ -331,6 +328,51 @@ class SplitUI:
 
         self.refresh_single_entity_material('terrace_top')
 
+    def apply_top_side_pane_material(self, selection_text):
+        self.element_materials['top_side_pane']['mat_name'] = selection_text
+        
+        matched_hex = '#383E42'
+        if 'Panel - Solid' in selection_text:
+            for col_name, hex_code in self.db_colors:
+                if col_name in selection_text:
+                    matched_hex = hex_code
+                    break
+        else:
+            if 'Glas' in selection_text:
+                matched_hex = '#D0E8FF'
+            else:
+                matched_hex = '#EBEBEB'
+
+        self.element_materials['top_side_pane']['hex'] = matched_hex
+
+        if hasattr(self, 'element_rows_ui') and 'top_side_pane' in self.element_rows_ui:
+            self.element_rows_ui['top_side_pane']['dropdown'].text = selection_text
+
+        self.refresh_single_entity_material('top_side_pane')
+
+    def apply_side_pane_material(self, entity_key, selection_text):
+        self.element_materials[entity_key]['mat_name'] = selection_text
+        
+        matched_hex = None
+        for col_name, hex_code in self.db_colors:
+            clean_col = col_name.split(' (')[0]
+            if clean_col in selection_text or col_name in selection_text:
+                matched_hex = hex_code
+                break
+                
+        if not matched_hex:
+            if 'Glas' in selection_text or 'Glass' in selection_text:
+                matched_hex = '#D0E8FF'
+            else:
+                matched_hex = '#383E42'
+
+        self.element_materials[entity_key]['hex'] = matched_hex
+
+        if hasattr(self, 'element_rows_ui') and entity_key in self.element_rows_ui:
+            self.element_rows_ui[entity_key]['dropdown'].text = selection_text
+
+        self.refresh_single_entity_material(entity_key)
+
     def refresh_single_entity_material(self, key):
         if key not in self.entities:
             return
@@ -338,8 +380,16 @@ class SplitUI:
         mat_info = self.element_materials[key]
         base_color = color.hex(mat_info['hex'])
         
-        is_transparent = 'Glas' in mat_info['mat_name'] or 'Glass' in mat_info['mat_name'] or 'Polycarbonaat' in mat_info['mat_name'] or 'Plastic' in mat_info['mat_name']
-        alpha_val = 0.4 if ('Glas' in mat_info['mat_name'] or 'Glass' in mat_info['mat_name']) else (0.8 if ('Polycarbonaat' in mat_info['mat_name'] or 'Plastic' in mat_info['mat_name']) else 1.0)
+        is_side_pane = key in ['top_side_pane', 'left_pane', 'right_pane', 'front_panel_left', 'front_panel_right', 'front_pane_no_pole']
+        mat_name_lower = mat_info['mat_name'].lower()
+        is_paneel = is_side_pane and ('paneel' in mat_name_lower or 'panel' in mat_name_lower)
+
+        if is_paneel:
+            is_transparent = False
+            alpha_val = 1.0
+        else:
+            is_transparent = 'Glas' in mat_info['mat_name'] or 'Glass' in mat_info['mat_name'] or 'Polycarbonaat' in mat_info['mat_name'] or 'Plastic' in mat_info['mat_name']
+            alpha_val = 0.4 if ('Glas' in mat_info['mat_name'] or 'Glass' in mat_info['mat_name']) else (0.8 if ('Polycarbonaat' in mat_info['mat_name'] or 'Plastic' in mat_info['mat_name']) else 1.0)
         
         entity = self.entities[key]
         entity.color = base_color
@@ -357,46 +407,20 @@ class SplitUI:
             child.unlit = is_transparent
             child.double_sided = is_transparent
 
-    def set_door(self, door_pos):
-        self.door_state = door_pos
-        self.placement_dropdown.text = f'Door: {door_pos}'
-        self.refresh_pane_materials()
-
     def refresh_pane_materials(self):
         for key in self.element_materials.keys():
             self.refresh_single_entity_material(key)
-
-        if not hasattr(self, 'door_line'):
-            self.door_line = Entity(model='cube', color=color.black, scale=(0.02, 1, 0.02), enabled=False)
-            self.door_line.is_door_indicator = True 
-
-        self.door_line.enabled = False
-        
-        door_mapping = {
-            'Left Front': 'front_panel_left',
-            'Right Front': 'front_panel_right',
-            'Left Side': 'left_pane',
-            'Right Side': 'right_pane'
-        }
-
-        if self.door_state in door_mapping:
-            target_key = door_mapping[self.door_state]
-            if target_key in self.entities:
-                self.door_line.parent = self.entities[target_key]
-                self.door_line.position = (0, 0, 0) 
-                self.door_line.enabled = True
 
     def toggle_entity(self, entity_key, btn_prefix):
         entity = self.entities[entity_key]
         entity.enabled = not entity.enabled
         
         button_pairs = {
-            'backpoles': [getattr(self, 'backpoles_btn', None), getattr(self, 'pane_backpoles_btn', None)],
-            'left_pane': [getattr(self, 'left_pane_btn', None), getattr(self, 'pane_left_btn', None)],
-            'right_pane': [getattr(self, 'right_pane_btn', None), getattr(self, 'pane_right_btn', None)],
-            'front_panel_left': [getattr(self, 'front_panel_left_btn', None), getattr(self, 'pane_front_left_btn', None)],
-            'front_panel_right': [getattr(self, 'front_panel_right_btn', None), getattr(self, 'pane_front_right_btn', None)],
-            'front_pole_mid': [getattr(self, 'frontpole_btn', None)]
+            'backpoles': [getattr(self, 'backpoles_btn', None)],
+            'left_pane': [getattr(self, 'left_pane_btn', None)],
+            'right_pane': [getattr(self, 'right_pane_btn', None)],
+            'front_panel_left': [getattr(self, 'front_panel_left_btn', None)],
+            'front_panel_right': [getattr(self, 'front_panel_right_btn', None)],
         }
         
         for target_btn in button_pairs.get(entity_key, []):
@@ -434,16 +458,6 @@ class SplitUI:
                 self.front_panel_right_btn.color = color.dark_gray
 
         self.update_material_row_visibility()
-
-    def save_material(self):
-        try:
-            database.add_frame_color(self.db_conn, self.new_mat_name.text, self.new_mat_color_name.text, self.new_mat_color.text)
-            self.db_colors = self.fetch_db_colors()
-        except Exception:
-            pass
-        self.new_mat_name.text = ''
-        self.new_mat_color_name.text = ''
-        self.new_mat_color.text = '#383E42'
 
     def update_layout(self):
         self.window_ent.x = window.top_right.x
