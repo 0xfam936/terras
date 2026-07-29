@@ -210,11 +210,12 @@ class SplitUI:
         self.table_dropdown = DropdownMenu(
             text=formatted_table_options[0].replace('_', ' ').title() if formatted_table_options else 'Select Table',
             parent=self.pane_element,
-            position=(self.sidebar_center - 0.175, 0.28),
+            position=(self.sidebar_center - 0.075, 0.30),
             scale=(0.35, 0.038),
-            buttons=table_buttons,
-            z=11
+            buttons=table_buttons
         )
+        # Force-assign z to the internal background representation if needed
+        self.table_dropdown.z = -2
 
         def select_mode(mode_text):
             self.action_mode_dropdown.text = mode_text
@@ -240,22 +241,24 @@ class SplitUI:
         self.action_mode_dropdown = DropdownMenu(
             text='Create',
             parent=self.pane_element,
-            position=(self.sidebar_center - 0.175, 0.22),
+            position=(self.sidebar_center - 0.075, 0.24),
             scale=(0.35, 0.038),
-            buttons=mode_buttons,
-            z=9
+            buttons=mode_buttons
         )
+        self.action_mode_dropdown.z = -2
 
         self.record_label = Text("Select Record:", parent=self.pane_element, origin=(0.5, 0), position=(-0.35, 0.16), enabled=False)
         self.record_dropdown = DropdownMenu(
             text='Select Record', 
             parent=self.pane_element, 
-            position=(self.sidebar_center - 0.175, 0.16), 
+            position=(self.sidebar_center - 0.075, 0.18), 
             scale=(0.35, 0.038), 
             buttons=[], 
-            z=10, 
+            z=28, 
             enabled=False
-        )       # Container for dynamically generated key-value inputs stacked vertically
+        )
+        self.record_dropdown.z = -2
+        # Container for dynamically generated key-value inputs stacked vertically
         self.dynamic_inputs_container = Entity(parent=self.pane_element, z=0)
         self.field_inputs = {}
 
@@ -273,13 +276,13 @@ class SplitUI:
         # --- Pane 2: BTW Rates ---
         Text("BTW Rate Configuration:", parent=self.pane_btw, position=(self.sidebar_center, 0.32), origin=(0, 0))
         Text("BTW Rate (%):", parent=self.pane_btw, origin=(0.5, 0), position=(-0.35, 0.24))
-        self.btw_input = InputField(parent=self.pane_btw, default_value=str(self.btw_rate), position=(self.sidebar_center - 0.175, 0.18), scale=(0.35, 0.045))
+        self.btw_input = InputField(parent=self.pane_btw, default_value=str(self.btw_rate), position=(self.sidebar_center + 0.100, 0.24), scale=(0.35, 0.045))
         Button(parent=self.pane_btw, text='Save BTW Rate', scale=(0.35, 0.045), position=(self.sidebar_center, 0.10), color=color.azure, on_click=self.save_settings)
 
         # --- Pane 3: Profit Margin ---
         Text("Profit Margin Configuration:", parent=self.pane_profit, position=(self.sidebar_center, 0.32), origin=(0, 0))
         Text("Profit Margin (%):", parent=self.pane_profit, origin=(0.5, 0), position=(-0.35, 0.24))
-        self.profit_input = InputField(parent=self.pane_profit, default_value=str(self.profit_margin), position=(self.sidebar_center - 0.175, 0.18), scale=(0.35, 0.045))
+        self.profit_input = InputField(parent=self.pane_profit, default_value=str(self.profit_margin), position=(self.sidebar_center + 0.100, 0.24), scale=(0.35, 0.045))
         Button(parent=self.pane_profit, text='Save Profit Margin', scale=(0.35, 0.045), position=(self.sidebar_center, 0.10), color=color.azure, on_click=self.save_settings)
 
         self.settings_feedback_text = Text("", parent=self.settings_panel, position=(self.sidebar_center, -0.20), scale=0.8, origin=(0,0))
@@ -302,7 +305,7 @@ class SplitUI:
             for i, col_name in enumerate(columns):
                 y_pos = start_y - (i * step_y)
                 Text(f"{col_name.replace('_', ' ').title()}:", parent=self.dynamic_inputs_container, origin=(0.5, 0), position=(-0.35, y_pos), scale=0.8)
-                inp = InputField(parent=self.dynamic_inputs_container, default_value='', position=(self.sidebar_center - 0.175, y_pos), scale=(0.35, 0.04))
+                inp = InputField(parent=self.dynamic_inputs_container, default_value='', position=(self.sidebar_center + 0.1, y_pos), scale=(0.35, 0.04))
                 self.field_inputs[col_name] = inp
         except Exception as e:
             pass
