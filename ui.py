@@ -1,6 +1,8 @@
 from ursina import *
 from ursina.prefabs.dropdown_menu import DropdownMenu, DropdownMenuButton
 import setup_database as database
+import json
+import os
 
 class SplitUI:
     def __init__(self, entities, start_pos, start_rot):
@@ -17,6 +19,10 @@ class SplitUI:
         self.house_start_z = entities['house'].z
         self.house_start_y = entities['house'].y
         
+        # Load persistent settings (BTW rate & Profit Margin)
+        self.settings_file = "app_settings.json"
+        self.load_settings()
+
         # Connect correctly with setup_database connection and fetch colors schema[cite: 1]
         self.db_conn = database.create_and_populate_db("terras.db")
         self.db_colors = self.fetch_db_colors()
@@ -51,15 +57,15 @@ class SplitUI:
         self.header_bg = Entity(parent=self.window_ent, model='quad', color=color.hex('#1A1A1A'), scale=(self.sidebar_width, 0.08), origin=(0.5, 0), y=0.46, z=0.8)
         self.footer_bg = Entity(parent=self.window_ent, model='quad', color=color.hex('#1A1A1A'), scale=(self.sidebar_width, 0.1), origin=(0.5, 0), y=-0.45, z=0.8)
         
-        self.tabs = ['Model', 'Materials']
+        self.tabs = ['Model', 'Materials', 'Settings']
         self.current_tab_index = 0
         self.tab_buttons = []
         self.panels = []
 
         for i, tab_name in enumerate(self.tabs):
             btn = Button(
-                parent=self.window_ent, text=tab_name, scale=(0.2, 0.06),
-                position=(-0.43 + (i * 0.25), 0.46), color=color.hex('#222222'),
+                parent=self.window_ent, text=tab_name, scale=(0.17, 0.06),
+                position=(-0.48 + (i * 0.19), 0.46), color=color.hex('#222222'),
                 highlight_color=color.hex('#333333'), pressed_color=color.hex('#555555'),
                 on_click=Func(self.switch_tab, i), z=0
             )
@@ -67,10 +73,12 @@ class SplitUI:
 
         self.dim_panel = Entity(parent=self.window_ent, enabled=True, z=0)
         self.mat_panel = Entity(parent=self.window_ent, enabled=False, z=0)
-        self.panels = [self.dim_panel, self.mat_panel]
+        self.settings_panel = Entity(parent=self.window_ent, enabled=False, z=0)
+        self.panels = [self.dim_panel, self.mat_panel, self.settings_panel]
 
         self.build_model_tab()
         self.build_materials_tab()
+        self.build_settings_tab()
 
         self.next_btn = Button(
             parent=self.window_ent, text='Next Step ->', scale=(0.4, 0.06), position=(self.sidebar_center, -0.45),
@@ -79,6 +87,42 @@ class SplitUI:
 
         self.highlight_active_tab()
         self.apply_scale()
+
+    def load_settings(self):
+        if os.path.exists(self.settings_file):
+            try:
+                with open(self.settings_file, 'r') as f:
+                    data = json.load(f)
+                    self.btw_rate = data.get('btw_rate', 21.0)
+                    self.profit_margin = data.get('profit_margin', 20.0)
+            except:
+                self.btw_rate = 21.0
+                self.profit_margin = 20.0
+        else:
+            self.btw_rate = 21.0
+            self.profit_margin = 20.0
+
+    def save_settings(self):
+        try:
+            self.btw_rate = float(self.btw_input.text)
+            self.profit_margin = float(self.profit_input.text)
+        except ValueError:
+            self.settings_feedback_text.text = "Error: Invalid number format!"
+            self.settings_feedback_text.color = color.red
+            return
+        
+        data = {
+            'btw_rate': self.btw_rate,
+            'profit_margin': self.profit_margin
+        }
+        try:
+            with open(self.settings_file, 'w') as f:
+                json.dump(data, f)
+            self.settings_feedback_text.text = "Settings successfully saved!"
+            self.settings_feedback_text.color = color.green
+        except Exception as e:
+            self.settings_feedback_text.text = f"Save failed: {str(e)[:30]}"
+            self.settings_feedback_text.color = color.red
 
     def fetch_db_colors(self):
         cursor = self.db_conn.cursor()
@@ -122,6 +166,273 @@ class SplitUI:
         
         self.update_no_pole_button_visibility(306.0)
 
+    def build_settings_tab(self):
+        self.sub_setting_tabs = ['Element', 'BTW', 'Profit']
+        self.current_sub_setting_index = 0
+        self.sub_setting_buttons = []
+        self.sub_setting_panels = []
+
+        for i, sub_name in enumerate(self.sub_setting_tabs):
+            s_btn = Button(
+                parent=self.settings_panel, text=sub_name, scale=(0.11, 0.04),
+                position=(-0.36 + (i * 0.13), 0.40), color=color.hex('#222222'),
+                highlight_color=color.hex('#333333'), pressed_color=color.hex('#555555'),
+                on_click=Func(self.switch_sub_setting_tab, i), z=-1
+            )
+            self.sub_setting_buttons.append(s_btn)
+
+        self.pane_element = Entity(parent=self.settings_panel, enabled=True, z=0)
+        self.pane_btw = Entity(parent=self.settings_panel, enabled=False, z=0)
+        self.pane_profit = Entity(parent=self.settings_panel, enabled=False, z=0)
+        self.sub_setting_panels = [self.pane_element, self.pane_btw, self.pane_profit]
+
+        # --- Pane 1: Element (Dynamic key-value inputs stacked vertically under each other) ---
+        Text("Database Table Management:", parent=self.pane_element, position=(self.sidebar_center, 0.34), origin=(0, 0))
+
+        cursor = self.db_conn.cursor()
+        cursor.execute("SELECT name FROM sqlite_master WHERE type='table';")
+        tables = [row[0] for row in cursor.fetchall() if row[0] != 'sqlite_sequence']
+
+        formatted_table_options = [tbl.replace('_', ' ').title() for tbl in tables]
+        self.raw_table_names = tables
+        self.selected_table_name = tables[0] if tables else ""
+
+        def select_table(opt):
+            idx = formatted_table_options.index(opt)
+            self.selected_table_name = self.raw_table_names[idx]
+            self.table_dropdown.text = opt
+            self.refresh_table_records_dropdown()
+            self.rebuild_dynamic_inputs()
+
+        table_buttons = [DropdownMenuButton(opt, on_click=Func(select_table, opt)) for opt in formatted_table_options]
+        
+        Text("Select Table:", parent=self.pane_element, origin=(0.5, 0), position=(-0.35, 0.28))
+        self.table_dropdown = DropdownMenu(
+            text=formatted_table_options[0].replace('_', ' ').title() if formatted_table_options else 'Select Table',
+            parent=self.pane_element,
+            position=(self.sidebar_center - 0.175, 0.28),
+            scale=(0.35, 0.038),
+            buttons=table_buttons,
+            z=11
+        )
+
+        def select_mode(mode_text):
+            self.action_mode_dropdown.text = mode_text
+            is_create = (mode_text == 'Create')
+            
+            self.record_dropdown.enabled = not is_create
+            self.record_label.enabled = not is_create
+            
+            self.create_btn.enabled = is_create
+            self.change_btn.enabled = not is_create
+            self.delete_btn.enabled = not is_create
+            
+            if not is_create:
+                self.refresh_table_records_dropdown()
+
+        # Properly structured action mode buttons list for the DropdownMenu
+        mode_buttons = [
+            DropdownMenuButton('Create', on_click=Func(select_mode, 'Create')),
+            DropdownMenuButton('Delete/Change', on_click=Func(select_mode, 'Delete/Change'))
+        ]
+        
+        Text("Action Mode:", parent=self.pane_element, origin=(0.5, 0), position=(-0.35, 0.22))
+        self.action_mode_dropdown = DropdownMenu(
+            text='Create',
+            parent=self.pane_element,
+            position=(self.sidebar_center - 0.175, 0.22),
+            scale=(0.35, 0.038),
+            buttons=mode_buttons,
+            z=9
+        )
+
+        self.record_label = Text("Select Record:", parent=self.pane_element, origin=(0.5, 0), position=(-0.35, 0.16), enabled=False)
+        self.record_dropdown = DropdownMenu(
+            text='Select Record', 
+            parent=self.pane_element, 
+            position=(self.sidebar_center - 0.175, 0.16), 
+            scale=(0.35, 0.038), 
+            buttons=[], 
+            z=10, 
+            enabled=False
+        )       # Container for dynamically generated key-value inputs stacked vertically
+        self.dynamic_inputs_container = Entity(parent=self.pane_element, z=0)
+        self.field_inputs = {}
+
+        self.create_btn = Button(parent=self.pane_element, text='Create Entry', scale=(0.35, 0.045), position=(self.sidebar_center, -0.32), color=color.green, on_click=self.db_add_entry, enabled=True)
+        self.change_btn = Button(parent=self.pane_element, text='Change', scale=(0.17, 0.045), position=(self.sidebar_center - 0.09, -0.32), color=color.orange, on_click=self.db_update_entry, enabled=False)
+        self.delete_btn = Button(parent=self.pane_element, text='Delete', scale=(0.17, 0.045), position=(self.sidebar_center + 0.09, -0.32), color=color.red, on_click=self.db_delete_entry, enabled=False)
+
+        self.db_feedback_text = Text("", parent=self.pane_element, position=(self.sidebar_center, -0.38), scale=0.7, origin=(0,0))
+        self.selected_record_id = None
+        
+        if tables:
+            self.rebuild_dynamic_inputs()
+            self.refresh_table_records_dropdown()
+
+        # --- Pane 2: BTW Rates ---
+        Text("BTW Rate Configuration:", parent=self.pane_btw, position=(self.sidebar_center, 0.32), origin=(0, 0))
+        Text("BTW Rate (%):", parent=self.pane_btw, origin=(0.5, 0), position=(-0.35, 0.24))
+        self.btw_input = InputField(parent=self.pane_btw, default_value=str(self.btw_rate), position=(self.sidebar_center - 0.175, 0.18), scale=(0.35, 0.045))
+        Button(parent=self.pane_btw, text='Save BTW Rate', scale=(0.35, 0.045), position=(self.sidebar_center, 0.10), color=color.azure, on_click=self.save_settings)
+
+        # --- Pane 3: Profit Margin ---
+        Text("Profit Margin Configuration:", parent=self.pane_profit, position=(self.sidebar_center, 0.32), origin=(0, 0))
+        Text("Profit Margin (%):", parent=self.pane_profit, origin=(0.5, 0), position=(-0.35, 0.24))
+        self.profit_input = InputField(parent=self.pane_profit, default_value=str(self.profit_margin), position=(self.sidebar_center - 0.175, 0.18), scale=(0.35, 0.045))
+        Button(parent=self.pane_profit, text='Save Profit Margin', scale=(0.35, 0.045), position=(self.sidebar_center, 0.10), color=color.azure, on_click=self.save_settings)
+
+        self.settings_feedback_text = Text("", parent=self.settings_panel, position=(self.sidebar_center, -0.20), scale=0.8, origin=(0,0))
+        self.highlight_active_sub_setting_tab()
+
+    def rebuild_dynamic_inputs(self):
+        # Clear existing dynamic elements
+        for child in list(self.dynamic_inputs_container.children):
+            destroy(child)
+        self.field_inputs = {}
+
+        try:
+            cursor = self.db_conn.cursor()
+            cursor.execute(f"PRAGMA table_info({self.selected_table_name})")
+            columns = [col[1] for col in cursor.fetchall() if col[1] != 'id']
+
+            start_y = 0.10
+            step_y = 0.05
+
+            for i, col_name in enumerate(columns):
+                y_pos = start_y - (i * step_y)
+                Text(f"{col_name.replace('_', ' ').title()}:", parent=self.dynamic_inputs_container, origin=(0.5, 0), position=(-0.35, y_pos), scale=0.8)
+                inp = InputField(parent=self.dynamic_inputs_container, default_value='', position=(self.sidebar_center - 0.175, y_pos), scale=(0.35, 0.04))
+                self.field_inputs[col_name] = inp
+        except Exception as e:
+            pass
+
+    def switch_sub_setting_tab(self, index):
+        self.sub_setting_panels[self.current_sub_setting_index].enabled = False
+        self.current_sub_setting_index = index
+        self.sub_setting_panels[self.current_sub_setting_index].enabled = True
+        self.highlight_active_sub_setting_tab()
+        self.settings_feedback_text.text = ""
+
+    def highlight_active_sub_setting_tab(self):
+        for i, btn in enumerate(self.sub_setting_buttons):
+            btn.color = color.hex('#444444') if i == self.current_sub_setting_index else color.hex('#222222')
+
+    def refresh_table_records_dropdown(self):
+        try:
+            cursor = self.db_conn.cursor()
+            cursor.execute(f"SELECT * FROM {self.selected_table_name}")
+            rows = cursor.fetchall()
+            
+            def pick_record(row_data):
+                self.selected_record_id = row_data[0]
+                self.record_dropdown.text = f"ID {row_data[0]}: {str(row_data[1])[:15]}"
+                
+                cursor2 = self.db_conn.cursor()
+                cursor2.execute(f"PRAGMA table_info({self.selected_table_name})")
+                cols = [col[1] for col in cursor2.fetchall() if col[1] != 'id']
+                
+                for idx, col_name in enumerate(cols):
+                    if col_name in self.field_inputs:
+                        self.field_inputs[col_name].text = str(row_data[idx + 1])
+
+            # Clear old buttons safely to prevent overlapping UI artifacts and memory leaks
+            if hasattr(self.record_dropdown, 'buttons') and self.record_dropdown.buttons:
+                for b in self.record_dropdown.buttons:
+                    destroy(b)
+                self.record_dropdown.buttons = []
+
+            rec_buttons = []
+            for i, r in enumerate(rows):
+                label_snippet = f"ID {r[0]}: {str(r[1])[:15]}"
+                b = DropdownMenuButton(label_snippet, on_click=Func(pick_record, r))
+                # Explicitly assign world_parent and positioning parameters required by Ursina's DropdownMenu layout engine
+                b.world_parent = self.record_dropdown
+                b.original_scale = b.scale
+                b.x = 0
+                b.y = -i - 1 * 0.98
+                b.enabled = False
+                rec_buttons.append(b)
+
+            self.record_dropdown.buttons = rec_buttons
+            
+            if rows:
+                pick_record(rows[0])
+            else:
+                self.selected_record_id = None
+                self.record_dropdown.text = "No records"
+                for inp in self.field_inputs.values():
+                    inp.text = ""
+        except Exception as e:
+            self.db_feedback_text.text = "Error fetching records."
+
+    def db_add_entry(self):
+        try:
+            cursor = self.db_conn.cursor()
+            cursor.execute(f"PRAGMA table_info({self.selected_table_name})")
+            columns = [col[1] for col in cursor.fetchall() if col[1] != 'id']
+            
+            vals = []
+            for col_name in columns:
+                vals.append(self.field_inputs[col_name].text.strip())
+
+            placeholders = ','.join(['?'] * len(columns))
+            cols_joined = ','.join(columns)
+            query = f"INSERT INTO {self.selected_table_name} ({cols_joined}) VALUES ({placeholders})"
+            
+            cursor.execute(query, vals)
+            self.db_conn.commit()
+            self.db_feedback_text.text = "Entry created successfully!"
+            self.db_feedback_text.color = color.green
+            self.refresh_table_records_dropdown()
+        except Exception as e:
+            self.db_feedback_text.text = f"Creation failed: {str(e)[:30]}"
+            self.db_feedback_text.color = color.red
+
+    def db_update_entry(self):
+        if self.selected_record_id is None:
+            self.db_feedback_text.text = "Error: No record selected!"
+            self.db_feedback_text.color = color.red
+            return
+
+        try:
+            cursor = self.db_conn.cursor()
+            cursor.execute(f"PRAGMA table_info({self.selected_table_name})")
+            columns = [col[1] for col in cursor.fetchall() if col[1] != 'id']
+            
+            vals = []
+            for col_name in columns:
+                vals.append(self.field_inputs[col_name].text.strip())
+
+            set_clause = ', '.join([f"{columns[i]} = ?" for i in range(len(columns))])
+            query = f"UPDATE {self.selected_table_name} SET {set_clause} WHERE id = ?"
+            
+            cursor.execute(query, vals + [self.selected_record_id])
+            self.db_conn.commit()
+            self.db_feedback_text.text = "Entry updated successfully!"
+            self.db_feedback_text.color = color.green
+            self.refresh_table_records_dropdown()
+        except Exception as e:
+            self.db_feedback_text.text = f"Update failed: {str(e)[:30]}"
+            self.db_feedback_text.color = color.red
+
+    def db_delete_entry(self):
+        if self.selected_record_id is None:
+            self.db_feedback_text.text = "Error: No record selected!"
+            self.db_feedback_text.color = color.red
+            return
+
+        try:
+            cursor = self.db_conn.cursor()
+            cursor.execute(f"DELETE FROM {self.selected_table_name} WHERE id = ?", (self.selected_record_id,))
+            self.db_conn.commit()
+            self.db_feedback_text.text = f"Record ID {self.selected_record_id} deleted."
+            self.db_feedback_text.color = color.green
+            self.refresh_table_records_dropdown()
+        except Exception as e:
+            self.db_feedback_text.text = f"Delete failed: {str(e)[:30]}"
+            self.db_feedback_text.color = color.red
+
     def sync_button_states(self):
         mappings = [
             ('backpoles', [getattr(self, 'backpoles_btn', None)], 'Back Poles'),
@@ -141,14 +452,12 @@ class SplitUI:
         
         self.update_material_row_visibility()
     
-    
     def build_materials_tab(self):
         self.mat_title_text = Text("Per-Element Material Selection:", parent=self.mat_panel, position=(self.sidebar_center, 0.40), origin=(0, 0))
 
         roof_pane_options = self.fetch_db_roof_panes()
         side_pane_options = self.fetch_db_side_panes()
         
-        # Build options for top side pane including glass/polycarbonate and solid frame color panels
         top_side_pane_options = list(roof_pane_options)
         for col_name, hex_code in self.db_colors:
             top_side_pane_options.append(f"Panel - Solid {col_name}")
@@ -165,19 +474,12 @@ class SplitUI:
         ]
 
         self.element_rows_ui = {}
-        
-        # --- ADJUSTED SPACING VALUES ---
         start_y = 0.36     
-        step_y = 0.095     # Increased vertical distance to prevent overlapping items
-        
-
+        step_y = 0.095     
         total_rows = len(element_rows)
-
 
         for i, (label_text, entity_key) in enumerate(element_rows):
             y_pos = start_y - (i * step_y)
-            
-            # Label position
             label = Text(label_text, parent=self.mat_panel, position=(self.sidebar_center, y_pos), scale=0.85, origin=(0, 0))
             
             if entity_key == 'terrace_top':
@@ -201,7 +503,6 @@ class SplitUI:
                     for mat in self.db_colors
                 ]
 
-            # Decreasing Z-index per element dynamically ensures earlier dropdowns render above later rows
             dropdown = DropdownMenu(
                 text='Select Material...',
                 parent=self.mat_panel,
@@ -209,12 +510,10 @@ class SplitUI:
                 scale=(0.35, 0.038),
                 buttons=dropdown_buttons,
                 z=(-1 * (total_rows - i))
-                )
-            
+            )
             self.element_rows_ui[entity_key] = {'label': label, 'dropdown': dropdown}
 
         self.update_material_row_visibility()
-
 
     def update_material_row_visibility(self):
         if not hasattr(self, 'element_rows_ui'):
@@ -406,10 +705,6 @@ class SplitUI:
             child.alpha = alpha_val
             child.unlit = is_transparent
             child.double_sided = is_transparent
-
-    def refresh_pane_materials(self):
-        for key in self.element_materials.keys():
-            self.refresh_single_entity_material(key)
 
     def toggle_entity(self, entity_key, btn_prefix):
         entity = self.entities[entity_key]
