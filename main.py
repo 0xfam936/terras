@@ -51,10 +51,13 @@ def input(key):
     if key == 'escape':
         mouse.locked = False
     
-    # Lock mouse whenever clicking on the left side viewport area
+    # Only lock mouse if clicking cleanly on the 3D viewport side (away from the sidebar)
     if key == 'left mouse down':
-        if mouse.x < -0.05: 
+        if mouse.x < -0.05 and mouse.hovered_entity is None: 
             mouse.locked = True
+
+
+
 
 
 app.run()

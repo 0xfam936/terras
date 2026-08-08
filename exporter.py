@@ -3,7 +3,8 @@ from docx import Document
 from docx.shared import Inches
 import os
 
-def generate_pdf_offerte(client, height, weight, width, depth, total_price, image_path, export_dir):
+def generate_pdf_offerte(client, height, weight, width, depth, total_price, image_path, export_dir, 
+                         backpoles_active, left_pane_type, right_pane_type, frame_color, roof_material):
     pdf = FPDF()
     pdf.add_page()
     
@@ -11,45 +12,56 @@ def generate_pdf_offerte(client, height, weight, width, depth, total_price, imag
     pdf.set_font("Arial", style='B', size=18)
     pdf.cell(190, 10, txt="TERRAS OVERKAPPING OFFERTE", ln=True, align='C')
     pdf.set_font("Arial", size=10)
-    pdf.cell(190, 8, txt="Offerte & Project Specification", ln=True, align='C')
+    pdf.cell(190, 8, txt="Offerte & Detailed Project Specification", ln=True, align='C')
     pdf.ln(5)
     
     # Insert 3D View Image
     if os.path.exists(image_path):
-        # We start the image at X=15, Y=current offset. Width=180 limits the size to the page.
         pdf.image(image_path, x=15, y=pdf.get_y(), w=180)
-        # Advance the Y cursor below the image (assuming average aspect ratio, +110 units)
         pdf.set_y(pdf.get_y() + 110)
     pdf.ln(5)
 
-    # Client & Specs
+    # Client & Specs Summary
     pdf.set_font("Arial", style='B', size=12)
     pdf.cell(190, 8, txt="Client & Project Information", ln=True)
-    pdf.set_font("Arial", size=11)
-    pdf.cell(190, 7, txt=f"Client Name: {client}", ln=True)
-    pdf.cell(190, 7, txt=f"Structure Dimensions: {width}m (W) x {depth}m (D) x {height}m (H)", ln=True)
-    pdf.cell(190, 7, txt=f"Estimated Structure Weight: {weight} kg", ln=True)
-    pdf.ln(8)
+    pdf.set_font("Arial", size=10)
+    pdf.cell(190, 6, txt=f"Client Name: {client}", ln=True)
+    pdf.cell(190, 6, txt=f"Structure Dimensions: {width}cm (W) x {depth}cm (D) x {height}cm (H)", ln=True)
+    pdf.cell(190, 6, txt=f"Estimated Structure Weight: {weight} kg", ln=True)
+    pdf.ln(4)
+
+    # Detailed Materials & Configuration Section
+    pdf.set_font("Arial", style='B', size=12)
+    pdf.cell(190, 8, txt="Materials & Configuration Details", ln=True)
+    pdf.set_font("Arial", size=10)
+    pdf.cell(190, 6, txt=f"Frame Color: {frame_color}", ln=True)
+    pdf.cell(190, 6, txt=f"Roof Material: {roof_material}", ln=True)
+    pdf.cell(190, 6, txt=f"Backpoles Enabled: {'Yes' if backpoles_active else 'No'}", ln=True)
+    pdf.cell(190, 6, txt=f"Left Side Pane: {left_pane_type if left_pane_type else 'None'}", ln=True)
+    pdf.cell(190, 6, txt=f"Right Side Pane: {right_pane_type if right_pane_type else 'None'}", ln=True)
+    pdf.ln(6)
     
-    # Pricing Summary
+    # Pricing Summary Table
     pdf.set_font("Arial", style='B', size=12)
     pdf.cell(190, 8, txt="Cost Summary (Excl. VAT)", ln=True)
     
-    pdf.set_font("Arial", size=11)
-    pdf.cell(120, 7, txt="Terrace Structure & Materials Base", border=1)
-    pdf.cell(70, 7, txt=f"EUR {total_price * 0.85:.2f}", border=1, ln=True, align='R')
-    pdf.cell(120, 7, txt="Hardware, Seals & Fasteners", border=1)
-    pdf.cell(70, 7, txt=f"EUR {total_price * 0.15:.2f}", border=1, ln=True, align='R')
+    pdf.set_font("Arial", size=10)
+    pdf.cell(120, 6, txt="Terrace Structure & Materials Base", border=1)
+    pdf.cell(70, 6, txt=f"EUR {total_price * 0.85:.2f}", border=1, ln=True, align='R')
+    pdf.cell(120, 6, txt="Hardware, Seals & Fasteners", border=1)
+    pdf.cell(70, 6, txt=f"EUR {total_price * 0.15:.2f}", border=1, ln=True, align='R')
     
-    pdf.set_font("Arial", style='B', size=11)
-    pdf.cell(120, 8, txt="Total Estimated Price", border=1)
-    pdf.cell(70, 8, txt=f"EUR {total_price:.2f}", border=1, ln=True, align='R')
+    pdf.set_font("Arial", style='B', size=10)
+    pdf.cell(120, 7, txt="Total Estimated Price", border=1)
+    pdf.cell(70, 7, txt=f"EUR {total_price:.2f}", border=1, ln=True, align='R')
     
-    # Save
+    # Save Output
     safe_name = client.replace(' ', '_') if client else "Client"
     filename = os.path.join(export_dir, f"Offerte_{safe_name}.pdf")
     pdf.output(filename)
     return filename
+
+
 
 def generate_word_offerte(client, height, weight, width, depth, total_price, image_path, export_dir):
     doc = Document()
