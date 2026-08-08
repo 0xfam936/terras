@@ -224,7 +224,7 @@ class SplitUI:
         self.update_no_pole_button_visibility(306.0)
 
     def build_offerte_tab(self):
-        Text("Offerte & Pricing Calculator", parent=self.offerte_panel, position=(self.sidebar_center, 0.42), origin=(0, 0), z=1)
+        Text("Offerte & Pricing Calculator", parent=self.offerte_panel, position=(self.sidebar_center, 0.4), origin=(0, 0), z=1)
 
         # Mode Selector (New vs Old Offerte)
         Text("Mode:", parent=self.offerte_panel, origin=(0.5, 0), position=(-0.25, 0.36), scale=0.8, z=1)
@@ -244,10 +244,10 @@ class SplitUI:
 
         mode_options = [DropdownMenuButton('New', on_click=Func(select_quote_mode, 'New')),
                         DropdownMenuButton('Old Offerte', on_click=Func(select_quote_mode, 'Old Offerte'))]
-        self.quote_mode_dropdown = DropdownMenu(text='New', parent=self.offerte_panel, position=(-0.15, 0.38), scale=(0.20, 0.035), buttons=mode_options, z=1)
+        self.quote_mode_dropdown = DropdownMenu(text='New', parent=self.offerte_panel, position=(-0.25, 0.38), scale=(0.20, 0.035), buttons=mode_options, z=2)
 
         self.old_quote_label = Text("Select Quote:", parent=self.offerte_panel, origin=(0.5, 0), position=(-0.25, 0.30), scale=0.8, enabled=False, z=1)
-        self.old_quote_dropdown = DropdownMenu(text='Select Old Quote', parent=self.offerte_panel, position=(-0.15, 0.32), scale=(0.35, 0.035), buttons=[], enabled=False, z=1)
+        self.old_quote_dropdown = DropdownMenu(text='Select Old Quote', parent=self.offerte_panel, position=(-0.25, 0.32), scale=(0.35, 0.035), buttons=[], enabled=False, z=1)
 
         Text("Accessoires:", parent=self.offerte_panel, position=(self.sidebar_center, 0.26), origin=(0, 0), scale=0.85, z=1)
 
@@ -310,13 +310,13 @@ class SplitUI:
 
         self.cost_toggle_btn = Button(
             parent=self.offerte_panel, text='Detail: OFF', scale=(0.18, 0.038), 
-            position=(self.sidebar_center + 0.01, -0.35), color=color.dark_gray, on_click=self.toggle_cost_price_view, z=1
+            position=(self.sidebar_center + 0.11, -0.35), color=color.dark_gray, on_click=self.toggle_cost_price_view, z=1
         )
 
         # Export Word Button
         self.export_word_btn = Button(
-            parent=self.offerte_panel, text='Export to Word', scale=(0.22, 0.038), 
-            position=(self.sidebar_center - 0.08, -0.35), color=color.violet, on_click=self.export_quote_to_word, z=1
+            parent=self.offerte_panel, text='Export to Word', scale=(0.2, 0.038), 
+            position=(self.sidebar_center - 0.1, -0.35), color=color.violet, on_click=self.export_quote_to_word, z=1
         )
 
     def refresh_old_quotes_dropdown(self, target_select_id=None):
@@ -399,7 +399,7 @@ class SplitUI:
 
                     self.update_material_row_visibility()
                     self.apply_scale()
-                    self.old_quote_dropdown.text = f"Quote #{q_id} - {q_data[1]}"
+                    self.old_quote_dropdown.text = f"{q_id} - {q_data[1]}"
                     self.sync_bottom_button_state() 
             if hasattr(self.old_quote_dropdown, 'buttons') and self.old_quote_dropdown.buttons:
                 for b in self.old_quote_dropdown.buttons:
@@ -409,7 +409,7 @@ class SplitUI:
             quote_buttons = []
             target_row = None
             for i, r in enumerate(rows):
-                label_snippet = f"Quote #{r[0]} - {r[1]} ({r[2] or 'N/A'})"
+                label_snippet = f"{r[0]} - {r[1]} ({r[2] or 'N/A'})"
                 b = DropdownMenuButton(
                     text=label_snippet, 
                     on_click=Func(load_old_quote, r[0])
@@ -1008,7 +1008,7 @@ class SplitUI:
         summary_rows.append((f"Totaal Prijs Incl. BTW: €{total_incl_btw:.2f}", color.green))
 
         if self.show_cost_price_toggle:
-            summary_rows.append((f"[Kostprijs: €{total_cost_price:.2f}]", color.blue))
+            summary_rows.append((f"[Kostprijs: €{total_cost_price:.2f}]", color.orange))
 
         y_step = 0.038
         for i, (text_content, text_color) in enumerate(summary_rows):
@@ -1048,24 +1048,43 @@ class SplitUI:
         Entity(parent=self.client_popup, model='quad', color=color.hex('#1E1E1E'), scale=(0.55, 0.65), position=(0, 0), z=7)
         Text(action_title, parent=self.client_popup, position=(0, 0.26), origin=(0,0), scale=1.1, color=color.white, z=8)
 
+        # Name Input Field & Styling
         Text("Name:", parent=self.client_popup, origin=(0.5, 0), position=(-0.75, 0.16), scale=0.8, color=color.white, z=1)
         self.client_name_input = InputField(parent=self.client_popup, default_value='Jan Jansen', position=(-0.6, 0.16), scale=(0.25, 0.04), z=1)
+        self.client_name_input.color = color.hex('#2E2E2E')
+        self.client_name_input.highlight_color = color.hex('#444444')
+        if hasattr(self.client_name_input, 'text_entity') and self.client_name_input.text_entity:
+            self.client_name_input.text_entity.color = color.white
 
+        # Address Input Field & Styling
         Text("Address:", parent=self.client_popup, origin=(0.5, 0), position=(-0.75, 0.10), scale=0.8, color=color.white, z=1)
         self.client_addr_input = InputField(parent=self.client_popup, default_value='Hoofdstraat 1, Dendermonde 9200', position=(-0.417, 0.10), scale=(0.65, 0.04), z=1)
+        self.client_addr_input.color = color.hex('#2E2E2E')
+        self.client_addr_input.highlight_color = color.hex('#444444')
+        if hasattr(self.client_addr_input, 'text_entity') and self.client_addr_input.text_entity:
+            self.client_addr_input.text_entity.color = color.white
 
+        # Phone Input Field & Styling
         Text("Phone:", parent=self.client_popup, origin=(0.5, 0), position=(-0.75, 0.04), scale=0.8, color=color.white, z=1)
         self.client_phone_input = InputField(parent=self.client_popup, default_value='0612345678', position=(-0.6, 0.04), scale=(0.25, 0.04), z=1)
+        self.client_phone_input.color = color.hex('#2E2E2E')
+        self.client_phone_input.highlight_color = color.hex('#444444')
+        if hasattr(self.client_phone_input, 'text_entity') and self.client_phone_input.text_entity:
+            self.client_phone_input.text_entity.color = color.white
 
+        # Email Input Field & Styling
         Text("Email:", parent=self.client_popup, origin=(0.5, 0), position=(-0.75, -0.02), scale=0.8, color=color.white, z=1)
         self.client_email_input = InputField(parent=self.client_popup, default_value='jan@mail.com', position=(-0.6, -0.02), scale=(0.25, 0.04), z=1)
+        self.client_email_input.color = color.hex('#2E2E2E')
+        self.client_email_input.highlight_color = color.hex('#444444')
+        if hasattr(self.client_email_input, 'text_entity') and self.client_email_input.text_entity:
+            self.client_email_input.text_entity.color = color.white
 
         self.popup_feedback = Text("", parent=self.client_popup, position=(0, -0.09), origin=(0,0), scale=0.7, color=color.white, z=1)
 
         confirm_text = 'Confirm Change' if self.quote_mode == 'Old Offerte' else 'Confirm Save'
         Button(parent=self.client_popup, text=confirm_text, scale=(0.22, 0.045), position=(-0.65, -0.22), color=color.green, on_click=self.execute_save_quote, z=1)
         Button(parent=self.client_popup, text='Cancel', scale=(0.22, 0.045), position=(-0.40, -0.22), color=color.red, on_click=lambda: destroy(self.client_popup), z=1) 
-
     
     def build_settings_tab(self):
         self.sub_setting_tabs = ['Element', 'BTW', 'Profit', 'Template']
