@@ -8,7 +8,7 @@ from world import create_world
 from ui import SplitUI
 import setup_database
 
-# Only run setup if database.db does not exist[cite: 1, 4]
+# Only run setup if database.db does not exist[cite: 4]
 if not os.path.exists('terras.db'):
     setup_database.create_and_populate_db('terras.db')
 
@@ -28,6 +28,23 @@ window.exit_button.enabled = False
 entities = create_world()
 ui = SplitUI(entities, START_POS, START_ROT)
 
+# --- Top-Left Control Buttons Setup ---
+
+def reset_camera():
+    camera.position = START_POS
+    camera.rotation = START_ROT
+    mouse.locked = False
+
+# Placed in the former 'Maximize Screen' position
+reset_btn = Button(
+    parent=camera.ui, 
+    text='Reset View', 
+    scale=(0.18, 0.04), 
+    position=(-0.51, 0.46), 
+    color=color.dark_gray, 
+    on_click=reset_camera, 
+    z=20
+)
 
 def update():
     ui.update_layout()
@@ -35,7 +52,7 @@ def update():
     vertical_speed = 20 * time.dt  
     look_sensitivity = 100  
 
-    # Ensure arrow keys and WASD work smoothly for movement at all times
+    # Ensure movement works smoothly via keyboard controls
     if held_keys['w'] or held_keys['up arrow']: camera.position += camera.forward * move_speed
     if held_keys['s'] or held_keys['down arrow']: camera.position -= camera.forward * move_speed
     if held_keys['a'] or held_keys['left arrow']: camera.position -= camera.right * move_speed
@@ -51,13 +68,11 @@ def input(key):
     if key == 'escape':
         mouse.locked = False
     
-    # Only lock mouse if clicking cleanly on the 3D viewport side (away from the sidebar)
     if key == 'left mouse down':
-        if mouse.x < -0.05 and mouse.hovered_entity is None: 
+        sidebar_left_edge = ui.sidebar_center - (ui.sidebar_width / 2.0)
+        
+        # Lock mouse if clicking the left side, as long as it's not a UI Button
+        if mouse.x < sidebar_left_edge and not isinstance(mouse.hovered_entity, Button): 
             mouse.locked = True
-
-
-
-
 
 app.run()

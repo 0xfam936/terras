@@ -5,6 +5,23 @@ import json
 import os
 import docx  # Requires python-docx package
 
+
+_original_dropdown_button_init = DropdownMenuButton.__init__
+
+def _patched_dropdown_button_init(self, *args, **kwargs):
+    _original_dropdown_button_init(self, *args, **kwargs)
+    if hasattr(self, 'text_entity') and self.text_entity:
+        self.text_entity.world_scale = 1.0
+        self.text_entity.color = color.white
+        self.text_entity.z = -1.0  # Forces the text plane forward
+        self.color = color.hex('#1A1A1A')
+        self.highlight_color = color.hex('#333333')
+        self.pressed_color = color.hex('#555555')
+        self.unlit = True
+
+DropdownMenuButton.__init__ = _patched_dropdown_button_init
+
+
 class SplitUI:
     def __init__(self, entities, start_pos, start_rot):
         self.entities = entities
@@ -20,11 +37,11 @@ class SplitUI:
         self.house_start_z = entities['house'].z
         self.house_start_y = entities['house'].y
         
-        # Load persistent settings (BTW rate, Profit Margin & Word Template Path)[cite: 1]
+        # Load persistent settings (BTW rate, Profit Margin & Word Template Path)
         self.settings_file = "app_settings.json"
         self.load_settings()
 
-        # Connect correctly with setup_database connection and fetch colors schema[cite: 1]
+        # Connect correctly with setup_database connection and fetch colors schema
         self.db_conn = database.create_and_populate_db("terras.db")
         self.db_colors = self.fetch_db_colors()
         self.db_side_panes = self.fetch_db_side_panes()
@@ -120,13 +137,14 @@ class SplitUI:
             self.word_template_path = ''
             self.word_save_directory = ''
 
+    
     def save_settings(self):
         try:
             self.btw_rate = float(self.btw_input.text)
             self.profit_margin = float(self.profit_input.text)
             if hasattr(self, 'template_path_input'):
                 self.word_template_path = self.template_path_input.text.strip()
-            if hasattr(self, 'save_dir_input'): # Added
+            if hasattr(self, 'save_dir_input'): 
                 self.word_save_directory = self.save_dir_input.text.strip()
         except ValueError:
             if hasattr(self, 'settings_feedback_text'):
@@ -138,36 +156,7 @@ class SplitUI:
             'btw_rate': self.btw_rate,
             'profit_margin': self.profit_margin,
             'word_template_path': self.word_template_path,
-            'word_save_directory': self.word_save_directory # Added
-        }
-        try:
-            with open(self.settings_file, 'w') as f:
-                json.dump(data, f)
-            if hasattr(self, 'settings_feedback_text'):
-                self.settings_feedback_text.text = "Settings successfully saved!"
-                self.settings_feedback_text.color = color.green
-            self.calculate_offerte_totals()
-        except Exception as e:
-            if hasattr(self, 'settings_feedback_text'):
-                self.settings_feedback_text.text = f"Save failed: {str(e)[:30]}"
-                self.settings_feedback_text.color = color.red
-
-    def save_settings(self):
-        try:
-            self.btw_rate = float(self.btw_input.text)
-            self.profit_margin = float(self.profit_input.text)
-            if hasattr(self, 'template_path_input'):
-                self.word_template_path = self.template_path_input.text.strip()
-        except ValueError:
-            if hasattr(self, 'settings_feedback_text'):
-                self.settings_feedback_text.text = "Error: Invalid number format!"
-                self.settings_feedback_text.color = color.red
-            return
-        
-        data = {
-            'btw_rate': self.btw_rate,
-            'profit_margin': self.profit_margin,
-            'word_template_path': self.word_template_path
+            'word_save_directory': getattr(self, 'word_save_directory', '')
         }
         try:
             with open(self.settings_file, 'w') as f:
@@ -1204,68 +1193,45 @@ class SplitUI:
         self.profit_input = InputField(parent=self.pane_profit, default_value=str(self.profit_margin), position=(self.sidebar_center + 0.100, 0.24), scale=(0.35, 0.045), z=1)
         Button(parent=self.pane_profit, text='Save Profit Margin', scale=(0.35, 0.045), position=(self.sidebar_center, 0.10), color=color.azure, on_click=self.save_settings, z=1)
 
-        # --- Template Sub-pane Setup with File Browser ---
-        Text("Word Document Template Setup:", parent=self.pane_template, position=(self.sidebar_center, 0.32), origin=(0, 0), z=1)
-        Text("Template File Path:", parent=self.pane_template, origin=(0.5, 0), position=(-0.35, 0.24), scale=0.8, z=1)
-        
-        self.template_path_input = InputField(
-            parent=self.pane_template, 
-            default_value=self.word_template_path, 
-            position=(self.sidebar_center + 0.04, 0.24), 
-            scale=(0.22, 0.045), 
-            z=1
-        )
-        
-        Button(
-            parent=self.pane_template, 
-            text='Browse...', 
-            scale=(0.09, 0.045), 
-            position=(self.sidebar_center + 0.225, 0.24), 
-            color=color.dark_gray, 
-            on_click=self.browse_word_template, 
-            z=1
-        )
-
-        Text("Tags mapped: [name], [address], [phone], [email], [goods]", parent=self.pane_template, position=(self.sidebar_center, 0.16), origin=(0, 0), scale=0.6, color=color.light_gray, z=1)
-        Button(parent=self.pane_template, text='Save Template Path', scale=(0.35, 0.045), position=(self.sidebar_center, 0.08), color=color.azure, on_click=self.save_settings, z=1)
-
-        self.settings_feedback_text = Text("", parent=self.settings_panel, position=(self.sidebar_center, -0.20), scale=0.8, origin=(0,0), z=1)
-        self.highlight_active_sub_setting_tab()
-        # --- Template Sub-pane Setup with File & Folder Browsers ---
+        # --- Cleaned Template Sub-pane Setup with File & Folder Browsers ---
         Text("Word Document Template Setup:", parent=self.pane_template, position=(self.sidebar_center, 0.35), origin=(0, 0), z=1)
         
         # Template Path Row
-        Text("Template File:", parent=self.pane_template, origin=(0.5, 0), position=(-0.35, 0.28), scale=0.8, z=1)
+        Text("Template File:", parent=self.pane_template, origin=(0.5, 0), position=(-0.35, 0.26), scale=0.8, z=1)
         self.template_path_input = InputField(
             parent=self.pane_template, 
             default_value=self.word_template_path, 
-            position=(self.sidebar_center + 0.04, 0.28), 
+            position=(self.sidebar_center + 0.04, 0.26), 
             scale=(0.22, 0.04), 
             z=1
         )
         Button(
             parent=self.pane_template, text='Browse...', scale=(0.09, 0.04), 
-            position=(self.sidebar_center + 0.225, 0.28), color=color.dark_gray, 
+            position=(self.sidebar_center + 0.225, 0.26), color=color.dark_gray, 
             on_click=self.browse_word_template, z=1
         )
 
         # Save Directory Row
-        Text("Save Folder:", parent=self.pane_template, origin=(0.5, 0), position=(-0.35, 0.21), scale=0.8, z=1)
+        Text("Save Folder:", parent=self.pane_template, origin=(0.5, 0), position=(-0.35, 0.18), scale=0.8, z=1)
         self.save_dir_input = InputField(
             parent=self.pane_template, 
             default_value=getattr(self, 'word_save_directory', ''), 
-            position=(self.sidebar_center + 0.04, 0.21), 
+            position=(self.sidebar_center + 0.04, 0.18), 
             scale=(0.22, 0.04), 
             z=1
         )
         Button(
             parent=self.pane_template, text='Browse...', scale=(0.09, 0.04), 
-            position=(self.sidebar_center + 0.225, 0.21), color=color.dark_gray, 
+            position=(self.sidebar_center + 0.225, 0.18), color=color.dark_gray, 
             on_click=self.browse_save_directory, z=1
         )
 
-        Text("Tags mapped: [name], [address], [phone], [email], [goods]", parent=self.pane_template, position=(self.sidebar_center, 0.13), origin=(0, 0), scale=0.6, color=color.light_gray, z=1)
-        Button(parent=self.pane_template, text='Save Template Settings', scale=(0.35, 0.045), position=(self.sidebar_center, 0.05), color=color.azure, on_click=self.save_settings, z=1)
+        Text("Tags mapped: [name], [address], [phone], [email], [goods]", parent=self.pane_template, position=(self.sidebar_center, 0.10), origin=(0, 0), scale=0.6, color=color.light_gray, z=1)
+        
+        Button(parent=self.pane_template, text='Save Template Settings', scale=(0.35, 0.045), position=(self.sidebar_center, 0.02), color=color.azure, on_click=self.save_settings, z=1)
+
+        self.settings_feedback_text = Text("", parent=self.settings_panel, position=(self.sidebar_center, -0.20), scale=0.8, origin=(0,0), z=1)
+        self.highlight_active_sub_setting_tab()
 
     def rebuild_dynamic_inputs(self):
         for child in list(self.dynamic_inputs_container.children):
@@ -1454,8 +1420,11 @@ class SplitUI:
         
         self.update_material_row_visibility()
     
+   
+
+
     def build_materials_tab(self):
-        self.mat_title_text = Text("Per-Element Material Selection:", parent=self.mat_panel, position=(self.sidebar_center, 0.40), origin=(0, 0), z=1)
+        self.mat_title_text = Text("Per-Element Material Selection:", parent=self.mat_panel, position=(self.sidebar_center, 0.42), origin=(0, 0), z=-10)
 
         roof_pane_options = self.fetch_db_roof_panes()
         side_pane_options = self.fetch_db_side_panes()
@@ -1468,20 +1437,33 @@ class SplitUI:
             ('Main Frame', 'terrace'),
             ('Roof Top', 'terrace_top'),
             ('Top Side Pane', 'top_side_pane'),
-            ('Left Panel', 'left_pane'),     # Fixed from 'left_panel'
-            ('Right Panel', 'right_pane'),   # Fixed from 'right_panel'
+            ('Left Panel', 'left_pane'),
+            ('Right Panel', 'right_pane'),
             ('Front Left Panel', 'front_panel_left'),
             ('Front Right Panel', 'front_panel_right'),
             ('Front Panel (No Poles)', 'front_pane_no_pole')
         ]
 
         self.element_rows_ui = {}
-        start_y = 0.36     
-        step_y = 0.095     
+        start_y = 0.32     
+        step_y = 0.085     
+
+        def bring_dropdown_to_front(active_dropdown):
+            # Push all dropdowns back, then bring the clicked one to the very front layer
+            for key, ui in self.element_rows_ui.items():
+                d = ui['dropdown']
+                d.z = 10
+                for b in d.buttons:
+                    b.z = 10
+            active_dropdown.z = -50
+            for b in active_dropdown.buttons:
+                b.z = -50
 
         for i, (label_text, entity_key) in enumerate(element_rows):
             y_pos = start_y - (i * step_y)
-            label = Text(label_text, parent=self.mat_panel, position=(self.sidebar_center, y_pos), scale=0.85, origin=(0, 0), z=1)
+            row_z = -i * 2
+
+            label = Text(label_text, parent=self.mat_panel, position=(self.sidebar_center, y_pos), scale=0.85, origin=(0, 0), z=row_z)
             
             if entity_key == 'terrace_top':
                 dropdown_buttons = [
@@ -1510,11 +1492,22 @@ class SplitUI:
                 position=(self.sidebar_center - 0.175, y_pos - 0.015),
                 scale=(0.35, 0.038),
                 buttons=dropdown_buttons,
-                z=1
+                z=row_z
             )
+            
+            # Style dropdown background and ensure interaction triggers layer sorting
+            dropdown.color = color.hex('#1A1A1A')
+            dropdown.on_click = Func(bring_dropdown_to_front, dropdown)
+
+            for btn in dropdown.buttons:
+                btn.color = color.hex('#1A1A1A')
+                btn.highlight_color = color.hex('#333333')
+                btn.pressed_color = color.hex('#555555')
+                btn.z = row_z - 5
+
             self.element_rows_ui[entity_key] = {'label': label, 'dropdown': dropdown}
 
-        self.update_material_row_visibility()  
+        self.update_material_row_visibility()
 
     def update_material_row_visibility(self):
         if not hasattr(self, 'element_rows_ui'):
@@ -1707,7 +1700,7 @@ class SplitUI:
         entity.transparent = is_transparent
         entity.alpha = alpha_val
         entity.unlit = is_transparent
-        entity.double_sided = is_transparent
+        entity.double_sided = True  # FIX: Always render both sides of the pane
         
         for child in entity.children:
             if getattr(child, 'is_door_indicator', False): 
@@ -1716,7 +1709,9 @@ class SplitUI:
             child.transparent = is_transparent
             child.alpha = alpha_val
             child.unlit = is_transparent
-            child.double_sided = is_transparent
+            child.double_sided = True  # FIX: Always render both sides of the child meshes
+
+
 
     def toggle_entity(self, entity_key, btn_prefix):
         entity = self.entities[entity_key]
@@ -1784,7 +1779,7 @@ class SplitUI:
             self.save_settings()
 
     def capture_terrace_2d_image(self, output_filename="terrace_view.png"):
-        # 1. Hide the house so only the terrace is visible[cite: 1]
+        # 1. Hide the house so only the terrace is visible
         original_house_enabled = self.entities['house'].enabled
         self.entities['house'].enabled = False
 
@@ -1816,8 +1811,6 @@ class SplitUI:
         base.update()
 
         return full_path 
-
-
 
     def update_layout(self):
         self.window_ent.x = window.top_right.x
