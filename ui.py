@@ -1081,11 +1081,11 @@ class SplitUI:
         self.sub_setting_buttons = []
         self.sub_setting_panels = []
 
-        sub_btn_width = 0.085
+        sub_btn_width = 0.12
         for i, sub_name in enumerate(self.sub_setting_tabs):
             s_btn = Button(
                 parent=self.settings_panel, text=sub_name, scale=(sub_btn_width, 0.04),
-                position=(-0.43 + (i * (sub_btn_width + 0.012)), 0.40), color=color.hex('#222222'),
+                position=(-0.48 + (i * (sub_btn_width + 0.012)), 0.40), color=color.hex('#222222'),
                 highlight_color=color.hex('#333333'), pressed_color=color.hex('#555555'),
                 on_click=Func(self.switch_sub_setting_tab, i), z=1
             )

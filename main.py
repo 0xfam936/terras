@@ -40,7 +40,7 @@ reset_btn = Button(
     parent=camera.ui, 
     text='Reset View', 
     scale=(0.18, 0.04), 
-    position=(-0.51, 0.46), 
+    position=(-0.41, 0.46), 
     color=color.dark_gray, 
     on_click=reset_camera, 
     z=20
@@ -72,7 +72,7 @@ def input(key):
         sidebar_left_edge = ui.sidebar_center - (ui.sidebar_width / 2.0)
         
         # Lock mouse if clicking the left side, as long as it's not a UI Button
-        if mouse.x < sidebar_left_edge and not isinstance(mouse.hovered_entity, Button): 
+        if mouse.x < sidebar_left_edge: 
             mouse.locked = True
 
 app.run()
