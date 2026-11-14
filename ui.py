@@ -1557,12 +1557,13 @@ class SplitUI:
             if cm_w < 100 or cm_h < 50 or cm_d < 100:
                 return
 
-            scale_step = 0.024
-            scale_w = max(0.1, 1.2 + (round((cm_w - 306.0) / 100.0) * scale_step))
-            scale_h = max(0.1, 1.2 + (round((cm_h - 200.0) / 100.0) * scale_h if 'scale_h' in locals() else (cm_h - 200.0) / 100.0))
-            scale_d = max(0.1, 1.2 + (round((cm_d - 206.0) / 100.0) * scale_d if 'scale_d' in locals() else (cm_d - 206.0) / 100.0))
-            
+            # Proportional scale factors relative to base dimensions (306x200x206 -> scale 1.2)
+            scale_w = max(0.1, (cm_w / 306.0) * 1.2)
+            scale_h = max(0.1, (cm_h / 200.0) * 1.2)
+            scale_d = max(0.1, (cm_d / 206.0) * 1.2)
+
             scale_h_diff = scale_h - 1.2
+            scale_d_diff = scale_d - 1.2
             
             pane_keys = ['terrace', 'terrace_top', 'top_side_pane', 'left_pane', 'right_pane', 'front_panel_left', 'front_panel_right', 'front_pane_no_pole', 'backpoles']
             
@@ -1577,15 +1578,16 @@ class SplitUI:
 
             self.update_no_pole_button_visibility(cm_w)
 
-            z_offset = (scale_d - 1.2) * -4.5 
-            x_offset = (scale_w - 1.2) * 4.5
-            
+            # Anchor offsets to compensate for center-origin model scaling
+            y_offset = scale_h_diff * 0.75  # Keeps bottom grounded as height increases
+            z_offset = scale_d_diff * 0.75  # Keeps back anchored against the house wall
+
             all_keys = pane_keys + ['front_pole_mid']
             for key in all_keys:
                 if key in self.entities:
-                    self.entities[key].y = self.terrace_start_y + (scale_h_diff / 2.0)
+                    self.entities[key].y = self.terrace_start_y + y_offset
                     self.entities[key].z = self.terrace_start_z + z_offset
-                    self.entities[key].x = self.terrace_start_x - x_offset
+                    self.entities[key].x = self.terrace_start_x
 
             self.entities['house'].y = self.house_start_y
             self.entities['house'].z = self.house_start_z
@@ -1594,7 +1596,6 @@ class SplitUI:
             self.calculate_offerte_totals()
         except ValueError:
             pass
-
     def update_no_pole_button_visibility(self, width):
         if width < 400.0:
             self.front_pane_no_pole_btn.enabled = True

@@ -36,7 +36,7 @@ def create_world():
     apply_material_recursively(terrace, is_glass=False)
 
     # Poles
-    backpoles = Entity(parent=terrace_group, model='assets/models/backpoles.glb', scale=1.2, enabled=True)
+    backpoles = Entity(parent=terrace_group, model='assets/models/backpoles.glb', scale=1.2, enabled=False)
     apply_material_recursively(backpoles, is_glass=False)
 
     # --- THE FLOATING POLE FIX ---

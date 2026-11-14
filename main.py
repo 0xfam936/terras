@@ -69,10 +69,8 @@ def input(key):
         mouse.locked = False
     
     if key == 'left mouse down':
-        sidebar_left_edge = ui.sidebar_center - (ui.sidebar_width / 2.0)
-        
-        # Lock mouse if clicking the left side, as long as it's not a UI Button
-        if mouse.x < sidebar_left_edge: 
+        # Lock the mouse only if the clicked entity is the house
+        if mouse.hovered_entity == entities['terrace']:
             mouse.locked = True
 
 app.run()
