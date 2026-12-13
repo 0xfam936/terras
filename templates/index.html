@@ -1,0 +1,329 @@
+<!doctype html>
+<html lang="nl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101415">
+  <title>Terras Builder — Web</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%232f6f5b'/%3E%3Cpath d='M14 42V22h36v20M14 30h36' stroke='%23f4f1e8' stroke-width='5' fill='none'/%3E%3C/svg%3E">
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 32 32" width="22" height="22"><path d="M4 22V10h24v12M4 15h24M16 10v12" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linejoin="round"/></svg>
+        </span>
+        <span class="brand-name">Terras Builder</span>
+        <span class="brand-badge">web</span>
+      </div>
+      <div class="topbar-right">
+        <span id="save-status" class="save-status" data-state="draft">Concept</span>
+        <button id="quick-save" class="btn btn-ghost btn-sm" type="button">Opslaan</button>
+      </div>
+    </header>
+
+    <main class="workspace">
+      <section class="panel" aria-label="Configuratie">
+        <nav class="tabs" role="tablist">
+          <button class="tab active" data-tab="model" role="tab" aria-selected="true">Model</button>
+          <button class="tab" data-tab="materials" role="tab" aria-selected="false">Materialen</button>
+          <button class="tab" data-tab="offerte" role="tab" aria-selected="false">Offerte</button>
+          <button class="tab" data-tab="quotes" role="tab" aria-selected="false">Offertes</button>
+          <button class="tab" data-tab="settings" role="tab" aria-selected="false">Instellingen</button>
+        </nav>
+
+        <div class="panel-scroll">
+          <!-- MODEL ------------------------------------------------------>
+          <section class="tab-pane active" id="tab-model" role="tabpanel">
+            <div class="section-head">
+              <div>
+                <p class="eyebrow">Stap 1</p>
+                <h2>Afmetingen &amp; structuur</h2>
+              </div>
+            </div>
+
+            <div class="field-grid three">
+              <label class="field">
+                <span>Breedte <em>cm</em></span>
+                <input id="dim-width" type="number" min="100" max="600" step="1" value="306">
+              </label>
+              <label class="field">
+                <span>Hoogte <em>cm</em></span>
+                <input id="dim-height" type="number" min="100" max="300" step="1" value="200">
+              </label>
+              <label class="field">
+                <span>Diepte <em>cm</em></span>
+                <input id="dim-depth" type="number" min="100" max="400" step="1" value="206">
+              </label>
+            </div>
+            <button id="apply-dimensions" class="btn btn-primary btn-block" type="button">Afmetingen toepassen</button>
+            <p class="hint" id="dimension-hint">Breedte 100–600 · hoogte 100–300 · diepte 100–400 cm.</p>
+
+            <hr class="rule">
+
+            <div class="section-head compact">
+              <h3>Structuur &amp; panelen</h3>
+              <span class="hint">Zet onderdelen aan of uit.</span>
+            </div>
+
+            <div class="switch-list">
+              <label class="switch-row">
+                <span class="switch-copy"><strong>Achterpalen</strong><small>Extra staanders aan de achterzijde</small></span>
+                <input type="checkbox" id="toggle-backpoles">
+                <span class="switch" aria-hidden="true"></span>
+              </label>
+              <label class="switch-row">
+                <span class="switch-copy"><strong>Linkerpaneel</strong><small>Zijpaneel aan de linkerzijde</small></span>
+                <input type="checkbox" id="toggle-left_pane">
+                <span class="switch" aria-hidden="true"></span>
+              </label>
+              <label class="switch-row">
+                <span class="switch-copy"><strong>Rechterpaneel</strong><small>Zijpaneel aan de rechterzijde</small></span>
+                <input type="checkbox" id="toggle-right_pane">
+                <span class="switch" aria-hidden="true"></span>
+              </label>
+              <label class="switch-row">
+                <span class="switch-copy"><strong>Voorpaneel links</strong><small>Linkerdeel van de voorzijde</small></span>
+                <input type="checkbox" id="toggle-front_panel_left">
+                <span class="switch" aria-hidden="true"></span>
+              </label>
+              <label class="switch-row">
+                <span class="switch-copy"><strong>Voorpaneel rechts</strong><small>Rechterdeel van de voorzijde</small></span>
+                <input type="checkbox" id="toggle-front_panel_right">
+                <span class="switch" aria-hidden="true"></span>
+              </label>
+              <label class="switch-row" id="row-front_pane_no_pole">
+                <span class="switch-copy"><strong>Voorpaneel zonder palen</strong><small>Alleen mogelijk bij breedte &lt; 400 cm</small></span>
+                <input type="checkbox" id="toggle-front_pane_no_pole">
+                <span class="switch" aria-hidden="true"></span>
+              </label>
+            </div>
+
+            <div class="callout" id="no-pole-hint" hidden>
+              Bij een breedte van 400 cm of meer wordt automatisch een middenpaal geplaatst.
+            </div>
+
+            <div class="mini-card">
+              <div class="mini-card-row"><span>Geschatte prijs excl. btw</span><strong id="model-price">—</strong></div>
+              <div class="mini-card-row muted"><span>Incl. btw</span><span id="model-price-incl">—</span></div>
+            </div>
+          </section>
+
+          <!-- MATERIALS -------------------------------------------------->
+          <section class="tab-pane" id="tab-materials" role="tabpanel">
+            <div class="section-head">
+              <div>
+                <p class="eyebrow">Stap 2</p>
+                <h2>Materialen</h2>
+              </div>
+            </div>
+            <p class="hint">Kies per zichtbaar onderdeel een frame-kleur, dakpaneel of zijpaneel. De 3D-preview past direct aan.</p>
+            <div id="materials-list" class="material-list"></div>
+          </section>
+
+          <!-- OFFERTE ---------------------------------------------------->
+          <section class="tab-pane" id="tab-offerte" role="tabpanel">
+            <div class="section-head">
+              <div>
+                <p class="eyebrow">Stap 3</p>
+                <h2>Offerte</h2>
+              </div>
+            </div>
+
+            <div class="mode-bar">
+              <label class="field">
+                <span>Modus</span>
+                <select id="quote-mode">
+                  <option value="new">Nieuwe offerte</option>
+                  <option value="old">Bestaande offerte</option>
+                </select>
+              </label>
+              <label class="field" id="quote-picker-wrap" hidden>
+                <span>Offerte</span>
+                <select id="quote-select"></select>
+              </label>
+            </div>
+
+            <div class="current-quote" id="current-quote" hidden>
+              <span class="dot"></span>
+              <span id="current-quote-label"></span>
+            </div>
+
+            <div class="section-head compact">
+              <h3>Klantgegevens</h3>
+            </div>
+            <div class="field-grid two">
+              <label class="field">
+                <span>Naam</span>
+                <input id="client-name" type="text" autocomplete="name" placeholder="Jan Jansen">
+              </label>
+              <label class="field">
+                <span>Telefoon</span>
+                <input id="client-phone" type="tel" autocomplete="tel" placeholder="06 12345678">
+              </label>
+              <label class="field span-2">
+                <span>Adres</span>
+                <input id="client-address" type="text" autocomplete="street-address" placeholder="Hoofdstraat 1, Dendermonde">
+              </label>
+              <label class="field span-2">
+                <span>E-mail</span>
+                <input id="client-email" type="email" autocomplete="email" placeholder="jan@mail.com">
+              </label>
+            </div>
+
+            <div class="section-head compact">
+              <h3>Accessoires</h3>
+              <span class="hint" id="accessory-count">0 geselecteerd</span>
+            </div>
+            <div class="accessory-add">
+              <select id="accessory-select" aria-label="Accessoire kiezen"></select>
+              <button id="add-accessory" class="btn btn-secondary" type="button">+ Toevoegen</button>
+            </div>
+            <div id="accessories-list" class="accessory-list"></div>
+
+            <label class="field">
+              <span>Korting <em>EUR</em></span>
+              <input id="discount" type="number" min="0" step="0.01" value="0">
+            </label>
+
+            <div class="summary-card">
+              <div class="summary-head">
+                <h3>Prijsopgave</h3>
+                <button id="toggle-details" class="btn btn-ghost btn-sm" type="button">Details</button>
+              </div>
+              <div id="quote-summary" class="summary-lines">
+                <p class="hint">Prijs wordt berekend…</p>
+              </div>
+              <div id="quote-details" class="summary-details" hidden></div>
+            </div>
+
+            <div class="action-bar">
+              <button id="save-quote" class="btn btn-primary" type="button">Offerte opslaan</button>
+              <button id="export-word" class="btn btn-secondary" type="button">Word</button>
+              <button id="export-pdf" class="btn btn-secondary" type="button">PDF</button>
+            </div>
+            <p class="hint">Bij exporteren wordt de huidige 3D-weergave als afbeelding toegevoegd.</p>
+          </section>
+
+          <!-- QUOTES ----------------------------------------------------->
+          <section class="tab-pane" id="tab-quotes" role="tabpanel">
+            <div class="section-head">
+              <div>
+                <p class="eyebrow">Archief</p>
+                <h2>Offertes</h2>
+              </div>
+              <button id="refresh-quotes" class="btn btn-ghost btn-sm" type="button">Vernieuwen</button>
+            </div>
+            <div id="quotes-list" class="quotes-list"></div>
+          </section>
+
+          <!-- SETTINGS --------------------------------------------------->
+          <section class="tab-pane" id="tab-settings" role="tabpanel">
+            <div class="section-head">
+              <div>
+                <p class="eyebrow">Beheer</p>
+                <h2>Instellingen</h2>
+              </div>
+            </div>
+
+            <div class="field-grid two">
+              <label class="field">
+                <span>BTW <em>%</em></span>
+                <input id="setting-btw" type="number" min="0" step="0.1" value="21">
+              </label>
+              <label class="field">
+                <span>Winstmarge <em>%</em></span>
+                <input id="setting-margin" type="number" min="0" step="0.1" value="20">
+              </label>
+              <label class="field span-2">
+                <span>Word-template</span>
+                <input id="setting-template" type="text" placeholder="Optioneel: /pad/naar/template.docx">
+              </label>
+              <label class="field span-2">
+                <span>Exportmap</span>
+                <input id="setting-savedir" type="text" placeholder="Optioneel: /pad/naar/exports">
+              </label>
+            </div>
+            <div class="template-tags">
+              <span class="tag">[name]</span>
+              <span class="tag">[address]</span>
+              <span class="tag">[phone]</span>
+              <span class="tag">[email]</span>
+              <span class="tag">[goods]</span>
+              <span class="tag">[image]</span>
+            </div>
+            <button id="save-settings" class="btn btn-primary btn-block" type="button">Instellingen opslaan</button>
+
+            <hr class="rule">
+
+            <div class="section-head compact">
+              <h3>Databasebeheer</h3>
+              <span class="hint">Beheer prijzen, materialen en offertes.</span>
+            </div>
+            <div class="db-toolbar">
+              <select id="db-table" aria-label="Database tabel"></select>
+              <button id="db-refresh" class="btn btn-ghost btn-sm" type="button">Vernieuwen</button>
+            </div>
+            <div class="db-mode" role="radiogroup" aria-label="Bewerkmodus">
+              <label><input type="radio" name="db-mode" value="edit" checked> Bewerken</label>
+              <label><input type="radio" name="db-mode" value="create"> Nieuw record</label>
+            </div>
+            <label class="field" id="db-record-wrap">
+              <span>Record</span>
+              <select id="db-record"></select>
+            </label>
+            <div id="db-fields" class="db-fields"></div>
+            <div class="action-bar">
+              <button id="db-save" class="btn btn-primary" type="button">Opslaan</button>
+              <button id="db-delete" class="btn btn-danger" type="button">Verwijderen</button>
+            </div>
+            <p id="db-status" class="hint" role="status"></p>
+          </section>
+        </div>
+      </section>
+
+      <!-- VIEWPORT ----------------------------------------------------->
+      <section class="viewport" aria-label="3D voorbeeld">
+        <div id="viewer-container" class="viewer-container"></div>
+
+        <div class="viewer-top">
+          <div class="viewer-badge" id="viewer-dimensions">306 × 200 × 206 cm</div>
+          <div class="viewer-actions">
+            <button id="viewer-reset" class="btn btn-glass btn-sm" type="button">Reset view</button>
+          </div>
+        </div>
+
+        <div id="viewer-loading" class="viewer-loading">
+          <div class="spinner"></div>
+          <span>3D-model laden…</span>
+        </div>
+
+        <div id="viewer-fallback" class="viewer-fallback" hidden>
+          <strong>3D-preview niet beschikbaar</strong>
+          <span>De calculator en offertes werken gewoon. Je browser ondersteunt mogelijk geen WebGL of de 3D-bestanden konden niet geladen worden.</span>
+        </div>
+
+        <div class="viewer-footer">
+          <span><kbd>Sleep</kbd> draaien</span>
+          <span><kbd>Scroll</kbd> zoomen</span>
+          <span><kbd>Rechtermuis</kbd> pannen</span>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <div id="toast-container" class="toast-container" aria-live="polite"></div>
+
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "{{ url_for('static', filename='vendor/three/three.module.js') }}",
+        "three/addons/": "{{ url_for('static', filename='vendor/three/addons/') }}"
+      }
+    }
+  </script>
+  <script type="module" src="{{ url_for('static', filename='js/app.js') }}"></script>
+</body>
+</html>
