@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#101415">
-  <title>Terras Builder — Web</title>
+  <title>Terras Builder</title>
   <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%232f6f5b'/%3E%3Cpath d='M14 42V22h36v20M14 30h36' stroke='%23f4f1e8' stroke-width='5' fill='none'/%3E%3C/svg%3E">
 </head>
@@ -16,11 +16,12 @@
           <svg viewBox="0 0 32 32" width="22" height="22"><path d="M4 22V10h24v12M4 15h24M16 10v12" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linejoin="round"/></svg>
         </span>
         <span class="brand-name">Terras Builder</span>
-        <span class="brand-badge">web</span>
       </div>
       <div class="topbar-right">
+        <span class="user-pill" title="{{ user.username }} ({{ user.role }})">{{ user.username }} · {{ user.role }}</span>
         <span id="save-status" class="save-status" data-state="draft">Concept</span>
         <button id="quick-save" class="btn btn-ghost btn-sm" type="button">Opslaan</button>
+        <button id="logout-btn" class="btn btn-ghost btn-sm" type="button">Uitloggen</button>
       </div>
     </header>
 
@@ -32,6 +33,7 @@
           <button class="tab" data-tab="offerte" role="tab" aria-selected="false">Offerte</button>
           <button class="tab" data-tab="quotes" role="tab" aria-selected="false">Offertes</button>
           <button class="tab" data-tab="settings" role="tab" aria-selected="false">Instellingen</button>
+          {% if user.role == 'admin' %}<button class="tab" data-tab="admin" role="tab" aria-selected="false">Admin</button>{% endif %}
         </nav>
 
         <div class="panel-scroll">
@@ -204,7 +206,7 @@
               <button id="export-word" class="btn btn-secondary" type="button">Word</button>
               <button id="export-pdf" class="btn btn-secondary" type="button">PDF</button>
             </div>
-            <p class="hint">Bij exporteren wordt de huidige 3D-weergave als afbeelding toegevoegd.</p>
+            <p class="hint">Bij exporteren wordt een professionele offerte met een gegenereerde 2D-presentatie van het terras toegevoegd (geen screenshot).</p>
           </section>
 
           <!-- QUOTES ----------------------------------------------------->
@@ -231,56 +233,179 @@
             <div class="field-grid two">
               <label class="field">
                 <span>BTW <em>%</em></span>
-                <input id="setting-btw" type="number" min="0" step="0.1" value="21">
+                <input id="setting-btw" type="number" min="0" max="100" step="0.1" value="21">
               </label>
               <label class="field">
                 <span>Winstmarge <em>%</em></span>
-                <input id="setting-margin" type="number" min="0" step="0.1" value="20">
-              </label>
-              <label class="field span-2">
-                <span>Word-template</span>
-                <input id="setting-template" type="text" placeholder="Optioneel: /pad/naar/template.docx">
-              </label>
-              <label class="field span-2">
-                <span>Exportmap</span>
-                <input id="setting-savedir" type="text" placeholder="Optioneel: /pad/naar/exports">
+                <input id="setting-margin" type="number" min="0" max="500" step="0.1" value="20">
               </label>
             </div>
+
+            <hr class="rule">
+            <div class="section-head compact">
+              <h3>Verkopergegevens voor offerte</h3>
+              <span class="hint">Deze gegevens komen als “Verkopergegevens” naast de klantgegevens op de offerte te staan.</span>
+            </div>
+            <div class="field-grid two">
+              <label class="field"><span>Bedrijfsnaam</span><input id="setting-company-name" type="text" placeholder="Terras Builder"></label>
+              <label class="field"><span>IBAN</span><input id="setting-company-iban" type="text" placeholder="BE00 0000 0000 0000"></label>
+              <label class="field span-2"><span>Adres</span><input id="setting-company-address" type="text" placeholder="Straat 1, 9000 Gent"></label>
+              <label class="field"><span>Telefoon</span><input id="setting-company-phone" type="text" placeholder="09 000 00 00"></label>
+              <label class="field"><span>E-mail</span><input id="setting-company-email" type="email" placeholder="info@bedrijf.be"></label>
+            </div>
+
+            <hr class="rule">
+            <div class="section-head compact">
+              <h3>Offertevoorwaarden</h3>
+              <span class="hint">Voorschot en betaaltermijnen in dagen. Alles wordt in het Nederlands op de offerte gezet.</span>
+            </div>
+            <div class="field-grid two">
+              <label class="field"><span>Geldig <em>dagen</em></span><input id="setting-valid-days" type="number" min="0" max="365" step="1" value="30"></label>
+              <label class="field"><span>Voorschot <em>%</em></span><input id="setting-deposit-percentage" type="number" min="0" max="100" step="0.1" value="40"></label>
+              <label class="field"><span>Voorschot betalen binnen <em>dagen</em></span><input id="setting-deposit-days" type="number" min="0" max="365" step="1" value="14"></label>
+              <label class="field"><span>Restant betalen binnen <em>dagen</em></span><input id="setting-payment-days" type="number" min="0" max="365" step="1" value="14"></label>
+              <label class="field span-2"><span>Overige bepalingen</span><textarea id="setting-quote-notes" rows="3" placeholder="Bijzonderheden op de offerte"></textarea></label>
+            </div>
+
+            <hr class="rule">
+            <div class="section-head compact">
+              <h3>Structuurprijzen</h3>
+              <span class="hint">Inkoop excl. BTW. Verkoop = inkoop × (1 + marge).</span>
+            </div>
+            <div class="field-grid two">
+              <label class="field">
+                <span>Frame basis <em>€</em></span>
+                <input id="setting-frame-base" type="number" min="0" step="0.01" value="280">
+              </label>
+              <label class="field">
+                <span>Frame per m² <em>€/m²</em></span>
+                <input id="setting-frame-m2" type="number" min="0" step="0.01" value="95">
+              </label>
+              <label class="field">
+                <span>Hoogte-opslag <em>€/cm &gt; 200</em></span>
+                <input id="setting-frame-height" type="number" min="0" step="0.01" value="0.75">
+              </label>
+              <label class="field">
+                <span>Achterpaal <em>€/stuk</em></span>
+                <input id="setting-back-pole" type="number" min="0" step="0.01" value="65">
+              </label>
+              <label class="field">
+                <span>Middenpaal voor <em>€/stuk</em></span>
+                <input id="setting-front-pole" type="number" min="0" step="0.01" value="55">
+              </label>
+              <label class="field">
+                <span>Word-template</span>
+                <input id="setting-template" type="text" placeholder="template/template.docx">
+              </label>
+              <label class="field span-2">
+                <span>Exportmap <em>optioneel</em></span>
+                <input id="setting-savedir" type="text" placeholder="Bijvoorbeeld: exports">
+              </label>
+            </div>
+            <p class="hint">Formule frame: basis + (breedte×diepte × €/m²) + hoogte-opslag. Achterpalen/middenpaal worden geschaald met hoogte. Paneelprijzen worden per m² berekend op basis van de werkelijke afmetingen.</p>
             <div class="template-tags">
               <span class="tag">[name]</span>
               <span class="tag">[address]</span>
               <span class="tag">[phone]</span>
               <span class="tag">[email]</span>
+              <span class="tag">[quote_number]</span>
+              <span class="tag">[dimensions]</span>
               <span class="tag">[goods]</span>
+              <span class="tag">[price_table]</span>
               <span class="tag">[image]</span>
+              <span class="tag">[payment_terms]</span>
+              <span class="tag">[deposit_amount]</span>
+              <span class="tag">[total_incl]</span>
+              <span class="tag">[signature_block]</span>
             </div>
+            <p class="hint">Het standaardtemplate staat in <code>template/template.docx</code>. <code>[image]</code> wordt vervangen door een gegenereerde 2D-presentatie van het terras (geen screenshot).</p>
             <button id="save-settings" class="btn btn-primary btn-block" type="button">Instellingen opslaan</button>
 
             <hr class="rule">
-
             <div class="section-head compact">
-              <h3>Databasebeheer</h3>
-              <span class="hint">Beheer prijzen, materialen en offertes.</span>
+              <h3>Materiaal- &amp; accessoireprijzen</h3>
+              <span class="hint">Pas inkoopprijzen aan (excl. BTW). Dit beïnvloedt nieuwe berekeningen direct.</span>
             </div>
-            <div class="db-toolbar">
-              <select id="db-table" aria-label="Database tabel"></select>
-              <button id="db-refresh" class="btn btn-ghost btn-sm" type="button">Vernieuwen</button>
-            </div>
-            <div class="db-mode" role="radiogroup" aria-label="Bewerkmodus">
-              <label><input type="radio" name="db-mode" value="edit" checked> Bewerken</label>
-              <label><input type="radio" name="db-mode" value="create"> Nieuw record</label>
-            </div>
-            <label class="field" id="db-record-wrap">
-              <span>Record</span>
-              <select id="db-record"></select>
-            </label>
-            <div id="db-fields" class="db-fields"></div>
-            <div class="action-bar">
-              <button id="db-save" class="btn btn-primary" type="button">Opslaan</button>
-              <button id="db-delete" class="btn btn-danger" type="button">Verwijderen</button>
-            </div>
-            <p id="db-status" class="hint" role="status"></p>
+            <div id="price-editor" class="price-editor"></div>
           </section>
+
+          {% if user.role == 'admin' %}
+          <!-- ADMIN ------------------------------------------------------>
+          <section class="tab-pane" id="tab-admin" role="tabpanel">
+            <div class="section-head">
+              <div>
+                <p class="eyebrow">Beheer</p>
+                <h2>Admin</h2>
+              </div>
+            </div>
+
+            <div class="admin-block">
+              <div class="section-head compact">
+                <div>
+                  <h3>Gebruikers</h3>
+                  <span class="hint">Maak verkopers/admins aan, wijzig wachtwoorden of verwijder accounts.</span>
+                </div>
+                <button id="admin-refresh" class="btn btn-ghost btn-sm" type="button">Vernieuwen</button>
+              </div>
+
+              <div class="mini-card">
+                <div class="section-head compact"><h4>Nieuwe gebruiker</h4><span class="hint">Verkoper of admin.</span></div>
+                <div class="field-grid two">
+                  <label class="field"><span>Gebruikersnaam</span><input id="new-user-name" type="text" autocomplete="off" placeholder="naam"></label>
+                  <label class="field"><span>Rol</span>
+                    <select id="new-user-role"><option value="verkoper">Verkoper</option><option value="admin">Admin</option></select>
+                  </label>
+                  <label class="field span-2"><span>Wachtwoord</span><input id="new-user-password" type="password" autocomplete="new-password" placeholder="Min. 6 tekens"></label>
+                </div>
+                <button id="new-user-create" class="btn btn-primary btn-block" type="button">Gebruiker aanmaken</button>
+              </div>
+
+              <div class="table-wrap" style="margin-top:14px;">
+                <table class="data-table users-table">
+                  <thead><tr><th>Gebruiker</th><th>Rol</th><th>Status</th><th>Nieuw wachtwoord</th><th>Acties</th></tr></thead>
+                  <tbody id="users-body"><tr><td colspan="5" class="muted">Laden…</td></tr></tbody>
+                </table>
+              </div>
+              <p class="hint">Wachtwoorden worden veilig opgeslagen als salted hash (niet leesbaar).</p>
+            </div>
+
+            <hr class="rule">
+
+            <div class="admin-block">
+              <div class="section-head compact">
+                <div>
+                  <h3>Databasebeheer</h3>
+                  <span class="hint">Voeg nieuwe items toe of bewerk bestaande records (framekleuren, dakpanelen, zijpanelen, accessoires, enz.).</span>
+                </div>
+                <button id="db-refresh" class="btn btn-ghost btn-sm" type="button">Vernieuwen</button>
+              </div>
+
+              <div class="db-toolbar">
+                <label class="field" style="margin:0;min-width:220px;flex:1;">
+                  <span>Tabel</span>
+                  <select id="db-table" aria-label="Database tabel"></select>
+                </label>
+                <button id="db-new" class="btn btn-secondary btn-sm" type="button">+ Nieuw record</button>
+              </div>
+              <p class="hint">Kies een tabel zoals <strong>frame_colors</strong>, <strong>roof_pane_types</strong>, <strong>side_pane_types</strong> of <strong>accessories</strong> en klik op “Nieuw record” om iets toe te voegen.</p>
+
+              <div class="db-mode" role="radiogroup" aria-label="Bewerkmodus">
+                <label><input type="radio" name="db-mode" value="edit" checked> Bewerken</label>
+                <label><input type="radio" name="db-mode" value="create"> Nieuw record</label>
+              </div>
+              <label class="field" id="db-record-wrap">
+                <span>Record</span>
+                <select id="db-record"></select>
+              </label>
+              <div id="db-fields" class="db-fields"></div>
+              <div class="action-bar">
+                <button id="db-save" class="btn btn-primary" type="button">Opslaan</button>
+                <button id="db-delete" class="btn btn-danger" type="button">Verwijderen</button>
+              </div>
+              <p id="db-status" class="hint" role="status"></p>
+            </div>
+          </section>
+          {% endif %}
         </div>
       </section>
 

@@ -131,9 +131,25 @@ function cacheElements() {
     quotesList: $("quotes-list"),
     settingBtw: $("setting-btw"),
     settingMargin: $("setting-margin"),
+    settingFrameBase: $("setting-frame-base"),
+    settingFrameM2: $("setting-frame-m2"),
+    settingFrameHeight: $("setting-frame-height"),
+    settingBackPole: $("setting-back-pole"),
+    settingFrontPole: $("setting-front-pole"),
     settingTemplate: $("setting-template"),
     settingSavedir: $("setting-savedir"),
+    settingCompanyName: $("setting-company-name"),
+    settingCompanyAddress: $("setting-company-address"),
+    settingCompanyPhone: $("setting-company-phone"),
+    settingCompanyEmail: $("setting-company-email"),
+    settingCompanyIban: $("setting-company-iban"),
+    settingValidDays: $("setting-valid-days"),
+    settingDepositPercentage: $("setting-deposit-percentage"),
+    settingDepositDays: $("setting-deposit-days"),
+    settingPaymentDays: $("setting-payment-days"),
+    settingQuoteNotes: $("setting-quote-notes"),
     saveSettings: $("save-settings"),
+    priceEditor: $("price-editor"),
     dbTable: $("db-table"),
     dbRefresh: $("db-refresh"),
     dbRecordWrap: $("db-record-wrap"),
@@ -209,6 +225,10 @@ async function api(path, options = {}) {
   });
   const contentType = response.headers.get("content-type") || "";
   const payload = contentType.includes("application/json") ? await response.json() : null;
+  if (response.status === 401) {
+    window.location.href = "/login";
+    throw new Error(payload?.error || "Niet ingelogd.");
+  }
   if (!response.ok) {
     throw new Error(payload?.error || `Serverfout (${response.status})`);
   }
@@ -254,10 +274,23 @@ function activateTab(name) {
   for (const pane of els.panes) {
     pane.classList.toggle("active", pane.id === `tab-${name}`);
   }
+
+  const adminMode = name === "admin";
+  document.body.classList.toggle("admin-mode", adminMode);
+
+  // When leaving/entering admin mode the 3D viewport visibility changes;
+  // force a resize so the renderer matches the restored layout.
+  requestAnimationFrame(() => window.dispatchEvent(new Event("resize")));
+  setTimeout(() => window.dispatchEvent(new Event("resize")), 60);
+
   if (name === "quotes") {
     renderQuotes();
   }
   if (name === "settings") {
+    renderPriceEditor();
+  }
+  if (name === "admin") {
+    loadUsers().catch((error) => showToast(error.message, "error"));
     ensureDbManager().catch((error) => showToast(error.message, "error"));
   }
 }
@@ -290,8 +323,24 @@ function applyBootstrap(data) {
 function loadSettingsIntoForm() {
   els.settingBtw.value = String(store.settings.btw_rate ?? 21);
   els.settingMargin.value = String(store.settings.profit_margin ?? 20);
+  els.settingFrameBase.value = String(store.settings.frame_base_cost ?? 280);
+  els.settingFrameM2.value = String(store.settings.frame_cost_per_m2 ?? 95);
+  els.settingFrameHeight.value = String(store.settings.frame_height_surcharge_per_cm ?? 0.75);
+  els.settingBackPole.value = String(store.settings.back_pole_cost_each ?? 65);
+  els.settingFrontPole.value = String(store.settings.front_pole_cost_each ?? 55);
   els.settingTemplate.value = store.settings.word_template_path || "";
   els.settingSavedir.value = store.settings.word_save_directory || "";
+  els.settingCompanyName.value = store.settings.company_name || "";
+  els.settingCompanyAddress.value = store.settings.company_address || "";
+  els.settingCompanyPhone.value = store.settings.company_phone || "";
+  els.settingCompanyEmail.value = store.settings.company_email || "";
+  els.settingCompanyIban.value = store.settings.company_iban || "";
+  els.settingValidDays.value = String(store.settings.quote_valid_days ?? 30);
+  els.settingDepositPercentage.value = String(store.settings.deposit_percentage ?? 40);
+  els.settingDepositDays.value = String(store.settings.deposit_days ?? 14);
+  els.settingPaymentDays.value = String(store.settings.payment_days ?? 14);
+  els.settingQuoteNotes.value = store.settings.quote_notes || "";
+  renderPriceEditor();
 }
 
 /* ---------------------------------------------------------------- config */
@@ -1055,7 +1104,6 @@ async function handleExport(format) {
           name: store.client.name || "Client",
         },
         config: store.config,
-        image_data: captureImage(),
         quote_id: store.currentQuoteId,
         filename: store.client.name || "Client",
       }),
@@ -1089,16 +1137,43 @@ async function handleExport(format) {
 
 /* ---------------------------------------------------------------- settings */
 
-async function handleSaveSettings() {
-  const btwRate = Number(els.settingBtw.value);
-  const profitMargin = Number(els.settingMargin.value);
-
-  if (!Number.isFinite(btwRate) || btwRate < 0) {
-    showToast("BTW-percentage is ongeldig.", "error");
-    return;
+function readPositive(input, label) {
+  const value = Number(input.value);
+  if (!Number.isFinite(value) || value < 0) {
+    showToast(`${label} is ongeldig.`, "error");
+    input.focus();
+    return null;
   }
-  if (!Number.isFinite(profitMargin) || profitMargin < 0) {
-    showToast("Winstmarge is ongeldig.", "error");
+  return value;
+}
+
+async function handleSaveSettings() {
+  const btwRate = readPositive(els.settingBtw, "BTW-percentage");
+  const profitMargin = readPositive(els.settingMargin, "Winstmarge");
+  const frameBase = readPositive(els.settingFrameBase, "Frame basis");
+  const frameM2 = readPositive(els.settingFrameM2, "Frame per m²");
+  const frameHeight = readPositive(els.settingFrameHeight, "Hoogte-opslag");
+  const backPole = readPositive(els.settingBackPole, "Achterpaalprijs");
+  const frontPole = readPositive(els.settingFrontPole, "Middenpaalprijs");
+  const validDays = readPositive(els.settingValidDays, "Geldigheidsduur");
+  const depositPercentage = readPositive(els.settingDepositPercentage, "Voorschotpercentage");
+  const depositDays = readPositive(els.settingDepositDays, "Voorschottermijn");
+  const paymentDays = readPositive(els.settingPaymentDays, "Betaaltermijn restant");
+  if (
+    [
+      btwRate,
+      profitMargin,
+      frameBase,
+      frameM2,
+      frameHeight,
+      backPole,
+      frontPole,
+      validDays,
+      depositPercentage,
+      depositDays,
+      paymentDays,
+    ].some((v) => v === null)
+  ) {
     return;
   }
 
@@ -1109,8 +1184,23 @@ async function handleSaveSettings() {
       body: JSON.stringify({
         btw_rate: btwRate,
         profit_margin: profitMargin,
+        frame_base_cost: frameBase,
+        frame_cost_per_m2: frameM2,
+        frame_height_surcharge_per_cm: frameHeight,
+        back_pole_cost_each: backPole,
+        front_pole_cost_each: frontPole,
         word_template_path: els.settingTemplate.value.trim(),
         word_save_directory: els.settingSavedir.value.trim(),
+        company_name: els.settingCompanyName.value.trim(),
+        company_address: els.settingCompanyAddress.value.trim(),
+        company_phone: els.settingCompanyPhone.value.trim(),
+        company_email: els.settingCompanyEmail.value.trim(),
+        company_iban: els.settingCompanyIban.value.trim(),
+        quote_valid_days: validDays,
+        deposit_percentage: depositPercentage,
+        deposit_days: depositDays,
+        payment_days: paymentDays,
+        quote_notes: els.settingQuoteNotes.value.trim(),
       }),
     });
     store.settings = data.settings;
@@ -1126,9 +1216,105 @@ async function handleSaveSettings() {
   }
 }
 
+function renderPriceEditor() {
+  if (!els.priceEditor || !store.catalog) return;
+  const sections = [
+    {
+      title: "Dakpanelen (inkoop €/m² excl. BTW)",
+      items: store.catalog.roof_panes.map((item) => ({
+        table: "roof_panes",
+        id: item.id,
+        label: item.label,
+        value: item.cost_price_per_m2 ?? 0,
+        field: "cost_price_per_m2",
+        step: "0.01",
+      })),
+    },
+    {
+      title: "Zijpanelen (inkoop €/m² excl. BTW)",
+      items: store.catalog.side_panes.map((item) => ({
+        table: "side_panes",
+        id: item.id,
+        label: item.label,
+        value: item.cost_price_per_m2 ?? 0,
+        field: "cost_price_per_m2",
+        step: "0.01",
+      })),
+    },
+    {
+      title: "Accessoires (inkoop €/stuk excl. BTW)",
+      items: store.catalog.accessories.map((item) => ({
+        table: "accessories",
+        id: item.id,
+        label: `${item.name} (${item.unit})`,
+        value: item.cost_price ?? 0,
+        field: "cost_price",
+        step: "0.01",
+      })),
+    },
+  ];
+
+  els.priceEditor.innerHTML = sections
+    .map(
+      (section) => `
+      <details class="price-section" ${section.title.startsWith("Dak") ? "open" : ""}>
+        <summary><span>${escapeHtml(section.title)}</span><span class="muted">${section.items.length}</span></summary>
+        <div class="price-list">
+          ${section.items
+            .map(
+              (item) => `
+            <label class="price-row">
+              <span class="price-label">${escapeHtml(item.label)}</span>
+              <span class="price-input-wrap">
+                <input class="price-input" type="number" min="0" step="${item.step}" value="${escapeHtml(String(item.value))}" data-price-table="${item.table}" data-price-id="${item.id}" data-price-field="${item.field}">
+                <button class="btn btn-ghost btn-sm price-save" type="button" data-save-price data-price-table="${item.table}" data-price-id="${item.id}" data-price-field="${item.field}">Opslaan</button>
+              </span>
+            </label>`
+            )
+            .join("")}
+        </div>
+      </details>`
+    )
+    .join("");
+}
+
+async function handlePriceSave(button) {
+  const table = button.dataset.priceTable;
+  const id = Number(button.dataset.priceId);
+  const field = button.dataset.priceField;
+  const input = els.priceEditor.querySelector(
+    `input[data-price-table="${CSS.escape(table)}"][data-price-id="${CSS.escape(String(id))}"][data-price-field="${CSS.escape(field)}"]`
+  );
+  if (!input) return;
+  const value = Number(input.value);
+  if (!Number.isFinite(value) || value < 0) {
+    showToast("Prijs moet een positief getal zijn.", "error");
+    return;
+  }
+  setBusy(button, true, "…");
+  try {
+    await api(`/api/db/${encodeURIComponent(table)}/${id}`, {
+      method: "PUT",
+      body: JSON.stringify({ fields: { [field]: value } }),
+    });
+    await loadBootstrap();
+    applyConfigToForm();
+    renderMaterials();
+    renderAccessories();
+    renderPriceEditor();
+    await recalc();
+    showToast("Prijs opgeslagen.");
+  } catch (error) {
+    showToast(error.message, "error");
+  } finally {
+    setBusy(button, false);
+  }
+}
+
 /* -------------------------------------------------------------- db manager */
 
 function populateDbTableSelect() {
+  if (!els.dbTable) return;
   if (!store.tables.length) {
     els.dbTable.innerHTML = '<option value="">Geen tabellen</option>';
     return;
@@ -1259,6 +1445,7 @@ async function loadDbTable(table, selectId = null) {
 }
 
 async function ensureDbManager() {
+  if (!els.dbTable) return; // DB manager UI not present (non-admin)
   if (!store.tables.length) return;
   if (!store.db.table) {
     await loadDbTable(
@@ -1380,7 +1567,7 @@ async function initViewer() {
 
 /* ------------------------------------------------------------------ draft */
 
-const DRAFT_KEY = "terras.web.draft.v1";
+const DRAFT_KEY = "terras.draft.v1";
 
 function saveDraft() {
   try {
@@ -1479,6 +1666,14 @@ function bindEvents() {
 
   els.saveQuote.addEventListener("click", handleSave);
   els.quickSave.addEventListener("click", handleSave);
+
+  const logoutBtn = document.getElementById('logout-btn');
+  if (logoutBtn) {
+    logoutBtn.addEventListener('click', async () => {
+      try { await api('/api/auth/logout', { method: 'POST' }); } catch {}
+      window.location.href = '/login';
+    });
+  }
   els.exportWord.addEventListener("click", () => handleExport("docx"));
   els.exportPdf.addEventListener("click", () => handleExport("pdf"));
 
@@ -1490,34 +1685,56 @@ function bindEvents() {
   els.quotesList.addEventListener("click", handleQuotesListClick);
 
   els.saveSettings.addEventListener("click", handleSaveSettings);
+  if (els.priceEditor) {
+    els.priceEditor.addEventListener("click", (event) => {
+      const button = event.target.closest("[data-save-price]");
+      if (button) handlePriceSave(button);
+    });
+  }
 
-  els.dbTable.addEventListener("change", () => {
-    loadDbTable(els.dbTable.value).catch((error) =>
-      setDbStatus(error.message, "error")
-    );
-  });
-  els.dbRefresh.addEventListener("click", () => {
-    if (store.db.table) {
-      loadDbTable(store.db.table).catch((error) =>
+  if (els.dbTable) {
+    els.dbTable.addEventListener("change", () => {
+      loadDbTable(els.dbTable.value).catch((error) =>
         setDbStatus(error.message, "error")
       );
-    }
-  });
-  els.dbRecord.addEventListener("change", () => {
-    store.db.selectedId = Number(els.dbRecord.value) || null;
-    setDbMode("edit");
-  });
+    });
+  }
+  if (els.dbRefresh) {
+    els.dbRefresh.addEventListener("click", () => {
+      if (store.db.table) {
+        loadDbTable(store.db.table).catch((error) =>
+          setDbStatus(error.message, "error")
+        );
+      }
+    });
+  }
+  const dbNew = document.getElementById('db-new');
+  if (dbNew) {
+    dbNew.addEventListener('click', () => {
+      setDbMode('create');
+      const first = els.dbFields.querySelector('[data-column]');
+      if (first) first.focus();
+    });
+  }
+  if (els.dbRecord) {
+    els.dbRecord.addEventListener("change", () => {
+      store.db.selectedId = Number(els.dbRecord.value) || null;
+      setDbMode("edit");
+    });
+  }
   document.querySelectorAll('input[name="db-mode"]').forEach((radio) => {
     radio.addEventListener("change", () => {
       if (radio.checked) setDbMode(radio.value);
     });
   });
-  els.dbSave.addEventListener("click", handleDbSave);
-  els.dbDelete.addEventListener("click", handleDbDelete);
+  if (els.dbSave) els.dbSave.addEventListener("click", handleDbSave);
+  if (els.dbDelete) els.dbDelete.addEventListener("click", handleDbDelete);
 
   els.viewerReset.addEventListener("click", () => {
     if (store.viewer) store.viewer.resetCamera();
   });
+
+  bindAdmin();
 
   // Client fields are draft data as well.
   [els.clientName, els.clientAddress, els.clientPhone, els.clientEmail].forEach(
@@ -1601,4 +1818,121 @@ if (document.readyState === "loading") {
   document.addEventListener("DOMContentLoaded", init);
 } else {
   init();
+}
+
+/* ------------------------------------------------------------------- admin */
+
+function usersBody() { return document.getElementById('users-body'); }
+
+async function loadUsers() {
+  const body = usersBody();
+  if (!body) return;
+  body.innerHTML = '<tr><td colspan="5" class="muted">Laden…</td></tr>';
+  const data = await api('/api/admin/users');
+  renderUsers(data.users || []);
+}
+
+function renderUsers(users) {
+  const body = usersBody();
+  if (!body) return;
+  if (!users.length) {
+    body.innerHTML = '<tr><td colspan="5" class="muted">Geen gebruikers.</td></tr>';
+    return;
+  }
+  body.innerHTML = users.map((u) => `
+    <tr data-user-id="${u.id}">
+      <td>
+        <input class="inline-input user-name" type="text" value="${escapeHtml(u.username)}">
+      </td>
+      <td>
+        <select class="inline-input user-role">
+          <option value="verkoper" ${u.role === 'verkoper' ? 'selected' : ''}>Verkoper</option>
+          <option value="admin" ${u.role === 'admin' ? 'selected' : ''}>Admin</option>
+        </select>
+      </td>
+      <td>
+        <label class="inline-check"><input type="checkbox" class="user-active" ${u.active ? 'checked' : ''}> <span>${u.active ? 'Actief' : 'Uit'}</span></label>
+      </td>
+      <td>
+        <input class="inline-input user-password" type="password" placeholder="Nieuw wachtwoord">
+      </td>
+      <td class="row-actions">
+        <button class="btn btn-ghost btn-sm" data-user-action="save" type="button">Opslaan</button>
+        <button class="btn btn-danger btn-sm" data-user-action="delete" type="button">Verwijder</button>
+      </td>
+    </tr>`).join('');
+}
+
+async function handleCreateUser() {
+  const nameEl = document.getElementById('new-user-name');
+  const roleEl = document.getElementById('new-user-role');
+  const passEl = document.getElementById('new-user-password');
+  if (!nameEl) return;
+  const username = nameEl.value.trim();
+  const role = roleEl.value;
+  const password = passEl.value;
+  if (!username) { showToast('Gebruikersnaam is verplicht.', 'error'); return; }
+  if (!password || password.length < 6) { showToast('Wachtwoord moet minstens 6 tekens zijn.', 'error'); return; }
+  const btn = document.getElementById('new-user-create');
+  setBusy(btn, true, 'Aanmaken…');
+  try {
+    await api('/api/admin/users', { method: 'POST', body: JSON.stringify({ username, password, role }) });
+    nameEl.value = ''; passEl.value = ''; roleEl.value = 'verkoper';
+    await loadUsers();
+    showToast('Gebruiker aangemaakt.');
+  } catch (error) {
+    showToast(error.message, 'error');
+  } finally {
+    setBusy(btn, false);
+  }
+}
+
+async function handleUsersClick(event) {
+  const btn = event.target.closest('[data-user-action]');
+  if (!btn) return;
+  const row = btn.closest('[data-user-id]');
+  if (!row) return;
+  const userId = Number(row.dataset.userId);
+  const action = btn.dataset.userAction;
+  if (action === 'save') {
+    const payload = {
+      username: row.querySelector('.user-name').value.trim(),
+      role: row.querySelector('.user-role').value,
+      active: row.querySelector('.user-active').checked,
+    };
+    const pw = row.querySelector('.user-password').value;
+    if (pw) payload.password = pw;
+    setBusy(btn, true, 'Opslaan…');
+    try {
+      await api(`/api/admin/users/${userId}`, { method: 'PUT', body: JSON.stringify(payload) });
+      row.querySelector('.user-password').value = '';
+      await loadUsers();
+      showToast('Gebruiker bijgewerkt.');
+    } catch (error) {
+      showToast(error.message, 'error');
+    } finally {
+      setBusy(btn, false);
+    }
+  } else if (action === 'delete') {
+    if (!window.confirm('Deze gebruiker verwijderen?')) return;
+    setBusy(btn, true, '…');
+    try {
+      await api(`/api/admin/users/${userId}`, { method: 'DELETE' });
+      await loadUsers();
+      showToast('Gebruiker verwijderd.');
+    } catch (error) {
+      showToast(error.message, 'error');
+    } finally {
+      setBusy(btn, false);
+    }
+  }
+}
+
+function bindAdmin() {
+  const createBtn = document.getElementById('new-user-create');
+  if (createBtn) createBtn.addEventListener('click', handleCreateUser);
+  const refresh = document.getElementById('admin-refresh');
+  if (refresh) refresh.addEventListener('click', () => loadUsers().catch((e)=>showToast(e.message,'error')));
+  const body = usersBody();
+  if (body) body.addEventListener('click', handleUsersClick);
 }

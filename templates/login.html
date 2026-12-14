@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="nl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101415">
+  <title>Inloggen — Terras Builder</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}">
+</head>
+<body class="login-body">
+  <div class="login-shell">
+    <div class="login-card">
+      <div class="brand login-brand">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 32 32" width="22" height="22"><path d="M4 22V10h24v12M4 15h24M16 10v12" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linejoin="round"/></svg>
+        </span>
+        <span class="brand-name">Terras Builder</span>
+      </div>
+      <p class="eyebrow">Aanmelden</p>
+      <h1 class="login-title">Log in om verder te gaan</h1>
+      <p class="hint">Gebruik je verkoper- of admin-account.</p>
+
+      <form id="login-form" class="login-form" novalidate>
+        <label class="field">
+          <span>Gebruikersnaam</span>
+          <input id="username" name="username" type="text" autocomplete="username" required autofocus>
+        </label>
+        <label class="field">
+          <span>Wachtwoord</span>
+          <input id="password" name="password" type="password" autocomplete="current-password" required>
+        </label>
+        <p id="login-error" class="form-error" role="alert" aria-live="polite"></p>
+        <button id="login-submit" class="btn btn-primary btn-block" type="submit">Inloggen</button>
+      </form>
+    </div>
+  </div>
+  <script>
+    const form = document.getElementById('login-form');
+    const err = document.getElementById('login-error');
+    const btn = document.getElementById('login-submit');
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      err.textContent = '';
+      btn.disabled = true;
+      btn.textContent = 'Bezig…';
+      try {
+        const res = await fetch('/api/auth/login', {
+          method: 'POST',
+          headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({
+            username: document.getElementById('username').value.trim(),
+            password: document.getElementById('password').value
+          })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.error || 'Inloggen mislukt.');
+        window.location.href = '/';
+      } catch (error) {
+        err.textContent = error.message || 'Inloggen mislukt.';
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Inloggen';
+      }
+    });
+  </script>
+</body>
+</html>

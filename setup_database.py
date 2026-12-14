@@ -1,4 +1,8 @@
+import json
 import sqlite3
+from pathlib import Path
+
+from settings_defaults import DEFAULT_SETTINGS
 
 def create_and_populate_db(db_name="terras.db"):
     """Maakt de database aan en vult deze met frame-, kleuren-, paneel- en zijpaneeldata."""
@@ -61,6 +65,14 @@ def create_and_populate_db(db_name="terras.db"):
         unit TEXT,
         price REAL,
         cost_price REAL DEFAULT 0.0
+    )''')
+
+    # App-instellingen (inclusief verkopergegevens en offertevoorwaarden)
+    cursor.execute('''
+    CREATE TABLE IF NOT EXISTS settings (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        key TEXT NOT NULL UNIQUE,
+        value TEXT NOT NULL
     )''')
 
     # Uitgebreide Offertes tabel (Inclusief korting, winst-% en btw-prijs)
@@ -184,6 +196,28 @@ def create_and_populate_db(db_name="terras.db"):
         INSERT OR IGNORE INTO accessories (item_name, unit, price, cost_price) 
         VALUES (?, ?, ?, ?)
     ''', accessories_data)
+
+    # Seed settings only on a fresh/empty settings table so user edits survive.
+    # If an existing app_settings.json is present, preserve those values.
+    if cursor.execute("SELECT COUNT(*) FROM settings").fetchone()[0] == 0:
+        seed_settings = dict(DEFAULT_SETTINGS)
+        settings_file = Path(__file__).with_name("app_settings.json")
+        if settings_file.is_file():
+            try:
+                loaded = json.loads(settings_file.read_text(encoding="utf-8"))
+                if isinstance(loaded, dict):
+                    seed_settings.update(
+                        {key: value for key, value in loaded.items() if key in seed_settings}
+                    )
+            except (OSError, ValueError):
+                pass
+        cursor.executemany(
+            "INSERT OR IGNORE INTO settings (key, value) VALUES (?, ?)",
+            [
+                (key, json.dumps(value, ensure_ascii=False))
+                for key, value in seed_settings.items()
+            ],
+        )
 
     conn.commit()
     return conn
